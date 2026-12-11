@@ -1,0 +1,43 @@
+{
+ "heartbeatList": {
+  "1": [
+   {
+    "status": 1,
+    "ping": 20,
+    "msg": "OK",
+    "time": "2026-12-11 03:00:00"
+   },
+   {
+    "status": 3,
+    "ping": 21,
+    "msg": "Under maintenance",
+    "time": "2026-12-11 03:01:00"
+   },
+   {
+    "status": 3,
+    "ping": null,
+    "msg": "Under maintenance",
+    "time": "2026-12-11 03:02:00"
+   }
+  ],
+  "2": [],
+  "3": [
+   {
+    "status": 1,
+    "ping": 30,
+    "msg": "OK",
+    "time": "2026-12-11 03:00:00"
+   },
+   {
+    "status": 9,
+    "ping": 31,
+    "msg": "??",
+    "time": "2026-12-11 03:01:00"
+   }
+  ]
+ },
+ "uptimeList": {
+  "1_24": 1,
+  "3_24": 0.5
+ }
+}

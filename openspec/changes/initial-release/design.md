@@ -33,15 +33,16 @@ Stage 1 runs `npm ci` and `npm run build`; stage 2 runs `npm ci --omit=dev` and 
 - `image: ghcr.io/briggsyj/eva-dashboard:latest`, `restart: unless-stopped`, `env_file: .env`, `environment:` with `KUMA_URL: ${KUMA_URL:?set KUMA_URL in .env}` so a missing setting stops `up` with a clear message.
 - `./services.yaml:/config/services.yaml:ro`.
 - Health check: `node -e "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"`, every 30 s, timeout 5 s, 3 retries. No curl in the slim image, and node is already there.
-- A commented `build: .` line for building on the NUC without GHCR.
+- A commented `build: .` line for building on the NUC without GHCR, and `EVA_TAG` in `.env` to pin a version.
+- The sample `services.yaml` uses `nuc.lan`/`nas.lan` Glances addresses; the mock and `npm run dev:mock` use `mock/services.yaml`, which keeps the `127.0.0.1` addresses the mock serves.
 - Alternative considered: `network_mode: host`. Rejected: not needed, since Kuma and Glances are reached by LAN address.
 
 ### Publishing: one GitHub Actions workflow
-`.github/workflows/image.yml` on push to `main` and `v*` tags: `docker/metadata-action` (tags `latest` on main, `{{version}}` on tags, plus `sha-<short>`), `docker/build-push-action` with GHA layer cache, logging in with `GITHUB_TOKEN` (`packages: write`). It runs `npm run typecheck` and `npm test` first, so a broken commit never becomes `latest`.
+`.github/workflows/image.yml` on push to `main` and `v*` tags (pull requests build without pushing): `docker/metadata-action` (tags `latest` on main, `{{version}}` on tags, plus `sha-<short>`), `docker/build-push-action` with GHA layer cache, logging in with `GITHUB_TOKEN` (`packages: write`). It runs `npm run typecheck` and `npm test` first, so a broken commit never becomes `latest`.
 
 ### Check script reuses the app's parsers
-`scripts/check-kuma.mjs` imports `parseConfig`, `parsePage`, `parseHeartbeats` and `parseGlances` straight from the `.ts` sources using Node 22's type stripping, so it can never disagree with the app about what a field or a rule means. Its own logic is only: fetch (8 s timeout, as the app), compare names, look for the raw fields the parsers read, and print. Monitor matching follows the config spec (case-insensitive). "Closest name" is a simple case-insensitive edit-distance pick, shown only when it is close.
-- Output is plain text with `OK` / `WARN` / `FAIL` per line and a final summary; exit 1 on any FAIL. `WARN` (unlisted monitors, Glances interface not set and chosen automatically) never fails.
+`scripts/check-kuma.mjs` imports `parseConfig`, `parsePage`, `parseHeartbeats` and `parseGlances` straight from the `.ts` sources using Node 22's type stripping, so it can never disagree with the app about what a field or a rule means. Its own logic is only: fetch (8 s timeout, as the app), compare names, look for the raw fields the parsers read, and print. Monitor names must match exactly, as the page matches them. "Closest name" is a case-insensitive edit-distance pick, shown only when it is close, so a case-only slip gets the right spelling suggested.
+- Output is plain text with `OK` / `WARN` / `FAIL` per line and a final summary; exit 1 on any FAIL. `WARN` (unlisted monitors, unknown icon slugs) never fails; the busiest network interface is shown as a hint when none is set.
 - Alternative considered: a separate JS copy of the parsing. Rejected: two copies drift.
 
 ### Tests: fixtures beside the code

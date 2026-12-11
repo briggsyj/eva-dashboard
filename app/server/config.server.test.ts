@@ -1,0 +1,164 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseConfig } from "./config.server";
+
+const svc = (o: Record<string, unknown> = {}) => ({ name: "Jellyfin", icon: "jellyfin", description: "Movies", group: "Media", url: "http://nas.lan:8096", ...o });
+const yaml = (doc: unknown) => JSON.stringify(doc); // JSON is valid YAML
+const load = (doc: unknown, warn: (m: string) => void = () => {}) => parseConfig(yaml(doc), warn);
+const problems = (doc: unknown) => {
+  try {
+    load(doc);
+  } catch (e) {
+    return (e as Error).message;
+  }
+  throw new Error("expected the config to be rejected");
+};
+
+describe("Services list is required", () => {
+  it.each([[{}], [{ services: "nope" }], [[]], ["just text"]])("No services list: %j", (doc) => {
+    expect(() => load(doc)).toThrow("services.yaml must contain a top-level `services:` list");
+  });
+});
+
+describe("Service fields", () => {
+  it("Missing fields: names position, name and the fields", () => {
+    expect(problems({ services: [svc(), svc({ name: "Sonarr", icon: "", url: undefined })] })).toContain("services[1] (Sonarr): missing icon, url");
+  });
+
+  it.each(["nas.lan", "ftp://nas.lan"])("Invalid URL: %s", (url) => {
+    expect(problems({ services: [svc({ url })] })).toContain("url must be an absolute http(s) URL");
+  });
+
+  it("accepts https", () => {
+    expect(load({ services: [svc({ url: "https://nas.lan" })] }).services[0].url).toBe("https://nas.lan");
+  });
+
+  it("Duplicate name: second of Plex/plex is reported", () => {
+    const msg = problems({ services: [svc({ name: "Plex" }), svc({ name: "plex" })] });
+    expect(msg).toContain('services[1]: duplicate service name "plex"');
+    expect(msg).toContain("services.yaml has 1 problem:");
+  });
+
+  it("Duplicate of an invalid service: only the bad URL is reported", () => {
+    const msg = problems({ services: [svc({ name: "Plex", url: "nas.lan" }), svc({ name: "plex" })] });
+    expect(msg).toContain("services[0] (Plex): url must be");
+    expect(msg).not.toContain("duplicate");
+  });
+});
+
+describe("All problems reported together", () => {
+  it("Several problems: counted and all listed", () => {
+    const msg = problems({ services: [svc({ url: "nas.lan" }), svc({ name: "Sonarr", group: "" })] });
+    expect(msg).toMatch(/^services\.yaml has 2 problems:/);
+    expect(msg).toContain("services[0] (Jellyfin): url must be");
+    expect(msg).toContain("services[1] (Sonarr): missing group");
+  });
+});
+
+describe("Groups", () => {
+  it("Group order and case", () => {
+    const groups = ["Media", "Home", "media", "Infra"];
+    const cfg = load({ services: groups.map((group, i) => svc({ name: `S${i}`, group })) });
+    expect(cfg.groups).toEqual(["MEDIA", "HOME", "INFRA"]);
+    expect(cfg.services[2].group).toBe("MEDIA");
+  });
+});
+
+describe("Service icons", () => {
+  it("Known slug, any case", () => {
+    const warn = vi.fn();
+    const [s] = load({ services: [svc({ icon: "Jellyfin" })] }, warn).services;
+    expect(s.iconPath).toMatch(/^M/);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("Unknown slug: warns and uses a placeholder", () => {
+    const warn = vi.fn();
+    const [known] = load({ services: [svc()] }).services;
+    const [s] = load({ services: [svc({ icon: "not-a-brand" })] }, warn).services;
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('icon "not-a-brand" is not a SimpleIcons slug'));
+    expect(s.iconPath).not.toBe(known.iconPath);
+  });
+});
+
+describe("Service monitor matching", () => {
+  const [def, explicit, off] = load({
+    services: [svc({ name: "Sonarr" }), svc({ name: "Radarr", monitor: "Radarr (web)" }), svc({ name: "Kuma", monitor: false })],
+  }).services;
+  it("Default monitor", () => expect(def).toMatchObject({ monitor: "Sonarr", monitorExplicit: false }));
+  it("Explicit monitor", () => expect(explicit).toMatchObject({ monitor: "Radarr (web)", monitorExplicit: true }));
+  it("Not monitored", () => expect(off).toMatchObject({ monitor: null, url: "http://nas.lan:8096" }));
+});
+
+describe("Machines", () => {
+  it("Minimal machine: monitor by name, no Glances, defaults", () => {
+    const [h] = load({ hosts: [{ name: "NUC" }], services: [svc()] }).hosts;
+    expect(h).toEqual({ name: "NUC", monitor: "NUC", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000 });
+  });
+
+  it("reads the optional settings", () => {
+    const [h] = load({ hosts: [{ name: "NAS", glances: "http://nas.lan:61208/", disk: "/volume1", interface: "eth0", link_mbit: 2500, monitor: false }], services: [svc()] }).hosts;
+    expect(h).toEqual({ name: "NAS", monitor: null, glances: "http://nas.lan:61208", hasGlances: true, disk: "/volume1", iface: "eth0", linkMbit: 2500 });
+  });
+
+  it.each([[{ name: "NAS", glances: "nas.lan:61208" }], [{ name: "NAS", link_mbit: 0 }]])("Invalid machine: %j", (host) => {
+    expect(problems({ hosts: [host], services: [svc()] })).toContain("hosts[0] (NAS):");
+  });
+
+  it("requires a name", () => {
+    expect(problems({ hosts: [{ glances: "http://x" }], services: [svc()] })).toContain("hosts[0]: missing name");
+  });
+});
+
+describe("Internet monitor", () => {
+  it("Defaults", () => {
+    expect(load({ internet: { monitor: "Cloudflare 1.1.1.1" }, services: [svc()] }).internet).toEqual({ monitor: "Cloudflare 1.1.1.1", label: "INTERNET", warnMs: 100 });
+  });
+  it("Missing monitor", () => {
+    expect(problems({ internet: { label: "x" }, services: [svc()] })).toContain("internet: needs a `monitor:`");
+  });
+  it("rejects a non-positive warn_ms", () => {
+    expect(problems({ internet: { monitor: "m", warn_ms: -1 }, services: [svc()] })).toContain("warn_ms must be a positive number");
+  });
+  it("is optional", () => expect(load({ services: [svc()] }).internet).toBeNull());
+});
+
+describe("Dashboard title", () => {
+  it("No title", () => expect(load({ services: [svc()] }).title).toBe("HOME // STATUS"));
+  it("custom title", () => expect(load({ title: "FLAT 3", services: [svc()] }).title).toBe("FLAT 3"));
+});
+
+describe("Config file location and lifetime (getConfig)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "eva-config-"));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("reads CONFIG_PATH once; an edit needs a restart", async () => {
+    const file = path.join(dir, "services.yaml");
+    fs.writeFileSync(file, yaml({ title: "FIRST", services: [svc()] }));
+    vi.stubEnv("CONFIG_PATH", file);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { getConfig } = await import("./config.server");
+    expect(getConfig().title).toBe("FIRST");
+    fs.writeFileSync(file, yaml({ title: "SECOND", services: [svc()] }));
+    expect(getConfig().title).toBe("FIRST");
+  });
+
+  it("Default path: ./services.yaml", async () => {
+    vi.stubEnv("CONFIG_PATH", undefined);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { getConfig } = await import("./config.server");
+    expect(getConfig().services.length).toBeGreaterThan(0);
+  });
+
+  it("Unreadable file: error names the path and reason", async () => {
+    const file = path.join(dir, "missing.yaml");
+    vi.stubEnv("CONFIG_PATH", file);
+    const { getConfig } = await import("./config.server");
+    expect(() => getConfig()).toThrow(new RegExp(`cannot read ${file}: .*ENOENT`));
+  });
+});

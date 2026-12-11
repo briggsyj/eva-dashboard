@@ -59,11 +59,11 @@ The compose service SHALL pass `KUMA_URL` and `STATUS_SLUG` from a `.env` file (
 - **THEN** `docker compose up` refuses to start with a message naming `KUMA_URL`
 
 ### Requirement: Local time
-The container SHALL use the time zone given by `TZ`, so that times shown by the server match the household's clock.
+The container SHALL use the time zone given by `TZ` (default UTC), so that local times on the server match the household's clock.
 
 #### Scenario: Time zone set
-- **WHEN** `.env` sets `TZ=Europe/London`
-- **THEN** server logs show local London time
+- **WHEN** `.env` sets `TZ=Asia/Tokyo`
+- **THEN** the container's local time is Japan Standard Time
 
 ### Requirement: Container health
 The container SHALL report healthy when `/healthz` answers, independent of Kuma and Glances.

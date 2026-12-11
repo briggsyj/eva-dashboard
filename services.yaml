@@ -1,4 +1,4 @@
-# Dashboard content. Edit, then restart the container to apply.
+# Dashboard content. Edit (replace the .lan addresses with yours), then `docker compose restart` to apply.
 title: HOME // STATUS
 
 # Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
@@ -8,11 +8,13 @@ internet:
   warn_ms: 100
 
 # Machines. monitor = a Kuma ping/TCP monitor for reachability (default: the name).
-# glances = that machine's Glances REST address (run `glances -w`); from Docker use the host's LAN address.
+# glances = that machine's Glances REST address (`glances -w`, port 61208). Use LAN addresses, even for
+#   the NUC itself: inside the container, 127.0.0.1 is the container, not the NUC.
 # Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000).
+# Check them with: docker compose exec dashboard npm run check:kuma
 hosts:
-  - { name: NUC, glances: "http://127.0.0.1:61208" }
-  - { name: NAS, glances: "http://127.0.0.1:61209", disk: /mnt/tank }
+  - { name: NUC, glances: "http://nuc.lan:61208" }
+  - { name: NAS, glances: "http://nas.lan:61208", disk: /volume1 }
 
 services:
   # name, icon (a SimpleIcons slug: simpleicons.org), description, group and url are required.
