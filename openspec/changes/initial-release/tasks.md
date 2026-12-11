@@ -22,7 +22,7 @@
 
 ## 4. Publishing
 
-- [x] 4.1 Add `.github/workflows/image.yml` (typecheck, test, build and push to GHCR with `latest`, version and `sha-` tags); verify the workflow file with `actionlint` if available, else by a push to the branch with the push step limited to `main`/tags and the build step passing
+- [x] 4.1 Add `.github/workflows/ci.yml` (typecheck, tests, spec validation, image build and smoke test on every push; publish to GHCR with `latest`, version, `major.minor`, manual-run branch and `sha-` tags); verify with `actionlint` and by running the smoke test steps locally against the built image
 
 ## 5. README
 

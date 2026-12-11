@@ -7,15 +7,26 @@ Defines how the dashboard is packaged, published and run on the NUC, so that ins
 ## ADDED Requirements
 
 ### Requirement: Published image
-A container image of the app SHALL be built and published to `ghcr.io/briggsyj/eva-dashboard` on every push to `main` (tag `latest`) and on every `v*` tag (tag matching the version). It SHALL run on linux/amd64.
+A container image of the app SHALL be published to `ghcr.io/briggsyj/eva-dashboard` for linux/amd64: tag `latest` on every push to `main`, the version and `major.minor` on every `v*` tag, the branch name when the workflow is run by hand on another branch, and `sha-<short>` for each of these.
 
 #### Scenario: Push to main
 - **WHEN** a commit is pushed to `main`
-- **THEN** `ghcr.io/briggsyj/eva-dashboard:latest` is rebuilt from that commit
+- **THEN** `ghcr.io/briggsyj/eva-dashboard:latest` is rebuilt from that commit and the server can pull it with `docker compose pull`
 
 #### Scenario: Version tag
 - **WHEN** the tag `v1.0.0` is pushed
-- **THEN** `ghcr.io/briggsyj/eva-dashboard:1.0.0` is published
+- **THEN** `ghcr.io/briggsyj/eva-dashboard:1.0.0` and `:1.0` are published
+
+#### Scenario: Other branches
+- **WHEN** a commit is pushed to any other branch, or a pull request is opened
+- **THEN** the checks and the image build run, and nothing is published
+
+### Requirement: Checked before publishing
+An image SHALL be published only after typecheck, tests and spec validation pass and the built image has passed a smoke test: it starts with a mounted config, reports healthy, serves `/healthz` and the page, and runs as a non-root user.
+
+#### Scenario: Failing test
+- **WHEN** a test fails on `main`
+- **THEN** no new `latest` image is published and the server keeps the last good one
 
 ### Requirement: Image contents
 The image SHALL contain the built app and its production dependencies only, and SHALL run as a non-root user. It SHALL NOT contain a `services.yaml`; the config always comes from outside the image.
