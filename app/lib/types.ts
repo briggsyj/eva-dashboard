@@ -1,0 +1,83 @@
+/** Kuma heartbeat status: 0 down, 1 up, 2 pending. (Kuma's 3 = maintenance is read as up: this app has no maintenance UI.) */
+export type BeatStatus = 0 | 1 | 2;
+
+export type Overall = "nominal" | "degraded" | "down";
+
+/** One service from services.yaml, resolved and safe to send to the browser. */
+export interface ServiceView {
+  name: string;
+  description: string;
+  group: string;
+  url: string;
+  iconPath: string;
+  /** Kuma monitor name to look up; null when monitoring is switched off for this service. */
+  monitor: string | null;
+  /** true when the YAML names the monitor itself, so a miss is worth flagging. */
+  monitorExplicit: boolean;
+}
+
+/** A machine from `hosts:` as the browser sees it (no Glances URL). */
+export interface HostView {
+  name: string;
+  /** Kuma ping/TCP monitor that tells whether the machine is reachable */
+  monitor: string | null;
+  hasGlances: boolean;
+}
+
+export interface HostMetrics {
+  /** percent 0..100 */
+  cpu: number | null;
+  mem: number | null;
+  disk: number | null;
+  /** busiest direction as a percent of the link speed */
+  net: number | null;
+  rxMbit: number | null;
+  txMbit: number | null;
+}
+
+export interface HostReading {
+  name: string;
+  metrics: HostMetrics | null;
+  error?: string;
+}
+
+export interface SystemPayload {
+  hosts: HostReading[];
+  /** CPU % per host, oldest first, one row per sample */
+  history: Record<string, number | null>[];
+  sampleMs: number;
+}
+
+export interface MonitorView {
+  id: number;
+  name: string;
+  group: string;
+  status: BeatStatus;
+  ping: number | null;
+  /** 0..1 */
+  uptime24: number | null;
+  /** oldest first */
+  beats: BeatStatus[];
+  message: string;
+  /** ping per beat, oldest first, aligned with beats; null where there was no reply */
+  pings: (number | null)[];
+  /** ISO time the current status streak began (how long it has been down, degraded or up) */
+  since?: string;
+}
+
+export interface NoticeView {
+  title: string;
+  content: string;
+  /** Kuma incident style: info, warning, danger, primary, light, dark */
+  style: string;
+}
+
+export interface StatusPayload {
+  /** false while Kuma is unreachable; the monitors are then the last good copy */
+  ok: boolean;
+  error?: string;
+  /** ISO time of the last successful read of the heartbeats; null if never */
+  lastOkAt: string | null;
+  incident: NoticeView | null;
+  monitors: MonitorView[];
+}
