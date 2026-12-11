@@ -35,4 +35,6 @@ None: no code or deployment changes. After review, archive the change to create 
 
 - The ONLINE figure and "N of M monitors responding" count every monitor on the status page, including the machines and the internet monitor, not only services. Should they count services only?
 - The outage timers stop at 9:59:59 with "10H+". Is a longer outage worth showing in days?
+- Duplicate names are only compared among services that pass the other checks, so a duplicate of a broken entry surfaces only after that entry is fixed. Should every duplicate be reported at once?
+- With no machine running Glances, the CPU panel reads "WAITING FOR CPU SAMPLES…" indefinitely. Should it say Glances is not configured instead?
 - A broken `services.yaml` is logged at start-up, and the page then fails with an error page rather than a friendly message. Should the page explain the config error instead?

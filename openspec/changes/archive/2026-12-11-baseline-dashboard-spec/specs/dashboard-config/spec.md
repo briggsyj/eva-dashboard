@@ -30,7 +30,7 @@ The config file SHALL contain a top-level `services:` list; otherwise loading fa
 - **THEN** loading fails with "services.yaml must contain a top-level `services:` list"
 
 ### Requirement: Service fields
-Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `url`. The `url` SHALL be an absolute http or https URL. Service names SHALL be unique, ignoring case.
+Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `url`. The `url` SHALL be an absolute http or https URL. Service names SHALL be unique, ignoring case, among services that pass the other checks.
 
 #### Scenario: Missing fields
 - **WHEN** a service lacks `icon` and `url`
@@ -41,8 +41,12 @@ Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `
 - **THEN** loading fails with an error saying the url must be an absolute http(s) URL
 
 #### Scenario: Duplicate name
-- **WHEN** two services are named `Plex` and `plex`
-- **THEN** loading fails with a duplicate service name error
+- **WHEN** two otherwise valid services are named `Plex` and `plex`
+- **THEN** loading fails with a duplicate service name error for the second one
+
+#### Scenario: Duplicate of an invalid service
+- **WHEN** a service named `Plex` has a bad URL and a later service is also named `plex`
+- **THEN** only the bad URL is reported; the later service is not reported as a duplicate
 
 ### Requirement: All problems reported together
 When the file has problems, the app SHALL report every problem it found in one error, with a count, rather than stopping at the first.
