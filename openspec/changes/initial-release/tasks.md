@@ -22,15 +22,20 @@
 
 ## 4. Publishing
 
-- [x] 4.1 Add `.github/workflows/ci.yml` (typecheck, tests, spec validation, image build and smoke test on every push; publish to GHCR with `latest`, version, `major.minor`, manual-run branch and `sha-` tags); verify with `actionlint` and by running the smoke test steps locally against the built image
+- [x] 4.1 Add `.github/workflows/ci.yml` (typecheck, tests, spec validation, image build and smoke test on every push); verify with `actionlint` and by running the smoke test steps locally against the built image
+- [x] 4.2 Publish on GitHub Releases (`version`, `major.minor`, `latest` unless pre-release), `edge` from `main`, branch tag on manual runs; update compose, `.env.example` and README; verify with `actionlint` and by reading the metadata tag rules against the deployment spec scenarios
 
-## 5. README
+## 5. Design match
 
-- [x] 5.1 Write `README.md` (what it is, NUC install, Glances on NUC and DS420+, `services.yaml`, running the check, updating and pinning, GHCR login, development with the mock and tests, pointer to AGENTS.md); verify every command in it runs as written against the mock or is marked as NUC-only
+- [x] 5.1 Screenshot the app against the mock in the incident, nominal, Kuma-unreachable and 1280-wide states, compare each with its canvas board, and fix differences; verify the incident page right after a server start matches the board's layout with the CPU placeholder framed at chart height
 
-## 6. Final checks
+## 6. README
 
-- [x] 6.1 Run `npm run typecheck`, `npm test` and `npx openspec validate --all --strict`, and verify all pass
+- [x] 6.1 Write `README.md` (what it is, NUC install, Glances on NUC and DS420+, `services.yaml`, running the check, updating and pinning, GHCR login, development with the mock and tests, pointer to AGENTS.md); verify every command in it runs as written against the mock or is marked as NUC-only
+
+## 7. Final checks
+
+- [x] 7.1 Run `npm run typecheck`, `npm test` and `npx openspec validate --all --strict`, and verify all pass
 
 ## Workflow follow-up
 

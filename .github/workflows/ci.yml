@@ -2,14 +2,15 @@ name: CI
 
 # Checks run on every push and pull request.
 # The image is published to ghcr.io/<owner>/eva-dashboard on:
-#   main      -> :latest and :sha-<short>
-#   v1.2.3    -> :1.2.3, :1.2 and :sha-<short>
-#   Run workflow (manual, any branch) -> :<branch> and :sha-<short>
+#   GitHub Release v1.2.3 published -> :1.2.3, :1.2, :latest (not for pre-releases), :sha-<short>
+#   push to main                    -> :edge, :sha-<short>
+#   Run workflow (manual, a branch) -> :<branch>, :sha-<short>
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 concurrency:
@@ -45,7 +46,7 @@ jobs:
       contents: read
       packages: write
     env:
-      PUBLISH: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) }}
+      PUBLISH: ${{ github.event_name == 'release' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -85,10 +86,13 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          flavor: |
+            latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+            type=raw,value=edge,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
             type=ref,event=branch,enable=${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
             type=sha,format=short
 

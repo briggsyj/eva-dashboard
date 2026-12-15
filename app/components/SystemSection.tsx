@@ -141,7 +141,7 @@ export function SystemSection({
             formatY={(v) => `${v}%`}
           />
         ) : (
-          <div className="host-none">WAITING FOR CPU SAMPLES…</div>
+          <div className="host-none host-box cpu-wait">{metered.length ? "WAITING FOR CPU SAMPLES…" : "CPU // NO GLANCES DATA"}</div>
         )}
       </div>
 

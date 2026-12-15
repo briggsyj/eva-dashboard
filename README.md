@@ -40,7 +40,7 @@ flowchart LR
   D -->|"REST API v4 :61208"| G1["Glances on the NUC"]
   D -->|"REST API v4 :61208"| G2["Glances on the DS420+"]
   Y[("services.yaml<br/>(read-only mount)")] --> D
-  GH["GitHub Actions CI"] -->|"push :latest"| R[("ghcr.io")]
+  GH["GitHub Release → CI"] -->|"push :latest"| R[("ghcr.io")]
   R -->|"docker compose pull"| D
 ```
 
@@ -70,7 +70,8 @@ cp .env.example .env && nano .env
 
 **4. Edit `services.yaml`**: your services, machines and their Glances addresses. See [Writing services.yaml](#-writing-servicesyaml).
 
-**5. Start it:**
+**5. Start it.** `latest` exists once the first release is published (see Releasing below); before that, set `EVA_TAG=edge` in `.env`.
+
 
 ```bash
 docker compose up -d
@@ -86,13 +87,17 @@ docker compose exec dashboard npm run check:kuma
 
 ### 🔄 Updating
 
-Every push to `main` that passes CI publishes a new `latest`. On the NUC:
+`latest` is the newest GitHub release. When a new release is out, on the NUC:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-To stay on a release instead, set `EVA_TAG=1.0.0` (for example) in `.env`.
+To stay on one release, set `EVA_TAG=1.0.0` (for example) in `.env`. To run the tip of `main` before it is released, set `EVA_TAG=edge`.
+
+### 🏷️ Releasing
+
+On GitHub: **Releases → Draft a new release**, create a tag such as `v1.0.0` on `main`, and **Publish release**. CI tests that commit, builds the image and publishes `1.0.0`, `1.0` and `latest`. Tick **Set as a pre-release** to publish only `1.0.0-rc.1` (for example) without moving `latest`.
 
 ### ✏️ Changing services.yaml
 
@@ -197,8 +202,9 @@ It loads `services.yaml`, reads the status page and every machine's Glances, and
 
 | Trigger | Tags |
 | --- | --- |
-| push to `main` | `latest`, `sha-<short>` |
-| tag `v1.2.3` | `1.2.3`, `1.2`, `sha-<short>` |
+| GitHub Release `v1.2.3` published | `1.2.3`, `1.2`, `latest`, `sha-<short>` |
+| GitHub pre-release `v1.3.0-rc.1` | `1.3.0-rc.1`, `sha-<short>` |
+| push to `main` | `edge`, `sha-<short>` |
 | **Run workflow** on a branch (Actions tab) | `<branch>`, `sha-<short>` |
 
 To try a branch on the NUC, run the workflow on it, then set `EVA_TAG=<branch>` (slashes become `-`, e.g. `claude-initial-release`) and `docker compose pull && docker compose up -d`.
@@ -254,7 +260,7 @@ Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) befo
 | `CONFIG_PATH` | `./services.yaml` (image: `/config/services.yaml`) | Config file |
 | `PORT` | `3000` (image: `8088`) | HTTP port |
 | `TZ` | `UTC` | Time zone |
-| `EVA_TAG` | `latest` | Image tag compose pulls |
+| `EVA_TAG` | `latest` | Image tag compose pulls: `latest` (newest release), a version, `edge` (main) or a branch |
 | `POLL_HEARTBEAT_MS` | `30000` | How often open pages refresh status |
 | `POLL_SYSTEM_MS` | `10000` | How often open pages refresh machine metrics |
 | `POLL_PAGE_MS` | `300000` | How often the server re-reads the status page's monitor list |

@@ -1,7 +1,7 @@
 # eva-dashboard on the NUC. Put this file, .env (from .env.example) and services.yaml in one folder, then:
 #   docker compose up -d                        start (and start again after a reboot)
 #   docker compose restart                      apply an edit to services.yaml
-#   docker compose pull && docker compose up -d update to the latest image
+#   docker compose pull && docker compose up -d update to the latest release
 #   docker compose exec dashboard npm run check:kuma   check Kuma, services.yaml and Glances
 services:
   dashboard:
