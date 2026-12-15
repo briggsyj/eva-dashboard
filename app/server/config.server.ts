@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { parse } from "yaml";
 import * as simpleIcons from "simple-icons";
+import * as mdiIcons from "@mdi/js";
 import type { HostView, ServiceView } from "~/lib/types";
 
 export interface InternetConfig {
@@ -32,19 +33,54 @@ export interface DashboardConfig {
   groups: string[];
 }
 
-type Icon = { slug: string; path: string };
+type SimpleIcon = { slug: string; path: string };
 let iconIndex: Map<string, string> | null = null;
-function iconPath(slug: string): string | undefined {
+function simpleIconPath(slug: string): string | undefined {
   iconIndex ??= new Map(
     Object.values(simpleIcons as Record<string, unknown>)
-      .filter((v): v is Icon => typeof v === "object" && v !== null && "slug" in v && "path" in v)
+      .filter((v): v is SimpleIcon => typeof v === "object" && v !== null && "slug" in v && "path" in v)
       .map((i) => [i.slug, i.path]),
   );
-  return iconIndex.get(slug.toLowerCase());
+  return iconIndex.get(slug);
 }
 
-/** Shown when a slug is not in SimpleIcons: a plain rounded square with a dot. */
-const FALLBACK_ICON = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
+/** mdi-puzzle-outline -> mdiPuzzleOutline in @mdi/js */
+function mdiPath(name: string): string | undefined {
+  const key = "mdi" + name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+  const v = (mdiIcons as Record<string, unknown>)[key];
+  return typeof v === "string" ? v : undefined;
+}
+
+/** Icon sets fetched by the server (see icons.server.ts) and served from /icons/<set>/<name>. */
+export const REMOTE_ICON_SETS = { hl: "Dashboard Icons", sh: "selfh.st icons" } as const;
+export type RemoteIconSet = keyof typeof REMOTE_ICON_SETS;
+export const ICON_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+
+/** Shown when an icon cannot be found: a plain rounded square with a dot. */
+export const FALLBACK_ICON = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
+
+/**
+ * Resolves `icon:` as Dashy does: no prefix or si- = Simple Icons, mdi- = Material Design Icons,
+ * hl- = Dashboard Icons, sh- = selfh.st. Returns an SVG path or a same-origin URL, or a warning.
+ */
+export function resolveIcon(raw: string): { iconPath: string | null; iconSrc: string | null; problem?: string } {
+  const icon = raw.trim().toLowerCase();
+  const m = /^(si|mdi|hl|sh)-(.+)$/.exec(icon);
+  const set = m ? m[1] : "si";
+  const name = m ? m[2] : icon;
+  if (set === "hl" || set === "sh") {
+    if (!ICON_NAME.test(name)) return { iconPath: FALLBACK_ICON, iconSrc: null, problem: `icon "${raw}" is not a valid ${REMOTE_ICON_SETS[set]} name` };
+    return { iconPath: null, iconSrc: `/icons/${set}/${name}` };
+  }
+  if (set === "mdi") {
+    const path = mdiPath(name);
+    return path ? { iconPath: path, iconSrc: null } : { iconPath: FALLBACK_ICON, iconSrc: null, problem: `icon "${raw}" is not a Material Design icon (see pictogrammers.com/library/mdi); using a placeholder` };
+  }
+  const path = simpleIconPath(name);
+  return path
+    ? { iconPath: path, iconSrc: null }
+    : { iconPath: FALLBACK_ICON, iconSrc: null, problem: `icon "${raw}" is not a SimpleIcons slug (see simpleicons.org; or use an hl-, sh- or mdi- icon); using a placeholder` };
+}
 
 const asText = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -91,18 +127,14 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     if (seen.has(name.toLowerCase())) return void errors.push(`${at}: duplicate service name "${name}"`);
     seen.add(name.toLowerCase());
 
-    const slug = asText(s.icon);
-    let path = iconPath(slug);
-    if (!path) {
-      warn(`[config] ${name}: icon "${slug}" is not a SimpleIcons slug (see simpleicons.org); using a placeholder`);
-      path = FALLBACK_ICON;
-    }
+    const icon = resolveIcon(asText(s.icon));
+    if (icon.problem) warn(`[config] ${name}: ${icon.problem}`);
     // monitor: "Exact Kuma name" | false (not monitored) | omitted (same as the service name)
     let monitor: string | null = name;
     let monitorExplicit = false;
     if (s.monitor === false) monitor = null;
     else if (asText(s.monitor)) (monitor = asText(s.monitor)), (monitorExplicit = true);
-    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, iconPath: path, monitor, monitorExplicit });
+    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit });
   });
 
   let internet: InternetConfig | null = null;

@@ -15,17 +15,22 @@ hosts:
   - { name: NAS, glances: "http://127.0.0.1:61209", disk: /mnt/tank }
 
 services:
-  # name, icon (a SimpleIcons slug: simpleicons.org), description, group and url are required.
+  # name, icon, description, group and url are required.
+  # icon picks a set by prefix, as in Dashy:
+  #   immich or si-immich   Simple Icons (simpleicons.org): brand logos
+  #   hl-prowlarr           Dashboard Icons (dashboardicons.com): self-hosted apps
+  #   sh-prowlarr           selfh.st icons (selfh.st/icons): self-hosted apps
+  #   mdi-puzzle            Material Design Icons (pictogrammers.com/library/mdi): generic symbols
   # monitor is optional: the Uptime Kuma monitor name to show status for.
   #   omitted -> uses `name`;  monitor: false -> no status lamp
   - { name: Immich,         icon: immich,         description: Photos and videos,      group: Life, url: "http://home.lan:2283" }
-  - { name: Mealie,         icon: mealie,         description: Recipes and meal plans, group: Life, url: "http://home.lan:9925" }
-  - { name: Actual Budget,  icon: actualbudget,   description: Household budget,       group: Life, url: "http://home.lan:5006" }
+  - { name: Mealie,         icon: sh-mealie,      description: Recipes and meal plans, group: Life, url: "http://home.lan:9925" }
+  - { name: Actual Budget,  icon: sh-actual-budget, description: Household budget,       group: Life, url: "http://home.lan:5006" }
   - { name: Frigate,        icon: frigate,        description: Camera recordings,      group: Life, url: "http://home.lan:5000" }
   - { name: Home Assistant, icon: homeassistant,  description: Lights and automation, group: Home, url: "http://home.lan:8123" }
   - { name: Pi-hole,        icon: pihole,         description: Ad blocking,            group: Home, url: "http://home.lan:8053" }
   - { name: Vaultwarden,    icon: vaultwarden,    description: Passwords,              group: Home, url: "http://home.lan:8222" }
-  - { name: Paperless-ngx,  icon: paperlessngx,   description: Scanned documents,     group: Home, url: "http://home.lan:8000" }
+  - { name: Paperless-ngx,  icon: sh-paperless-ngx, description: Scanned documents,     group: Home, url: "http://home.lan:8000" }
   - { name: Nextcloud,      icon: nextcloud,      description: Files and calendar,     group: Home, url: "http://home.lan:8443" }
   - { name: Proxmox,        icon: proxmox,        description: Virtual machines,      group: Infra, url: "https://home.lan:8006" }
   - { name: Portainer,      icon: portainer,      description: Containers,             group: Infra, url: "https://home.lan:9443" }

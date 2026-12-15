@@ -9,7 +9,10 @@ export interface ServiceView {
   description: string;
   group: string;
   url: string;
-  iconPath: string;
+  /** SVG path (24x24) for bundled icons; null when the icon is fetched (iconSrc) */
+  iconPath: string | null;
+  /** same-origin URL of a fetched icon, e.g. /icons/hl/prowlarr; null for bundled icons */
+  iconSrc: string | null;
   /** Kuma monitor name to look up; null when monitoring is switched off for this service. */
   monitor: string | null;
   /** true when the YAML names the monitor itself, so a miss is worth flagging. */

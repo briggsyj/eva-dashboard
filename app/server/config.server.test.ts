@@ -81,6 +81,41 @@ describe("Service icons", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('icon "not-a-brand" is not a SimpleIcons slug'));
     expect(s.iconPath).not.toBe(known.iconPath);
   });
+
+  it("si- prefix is Simple Icons", () => {
+    const [plain] = load({ services: [svc()] }).services;
+    const [s] = load({ services: [svc({ icon: "si-frigate" })] }).services;
+    expect(s.iconPath).toBe(plain.iconPath);
+  });
+
+  it("Material Design icon", () => {
+    const warn = vi.fn();
+    const [s] = load({ services: [svc({ icon: "MDI-puzzle-outline" })] }, warn).services;
+    expect(s.iconPath).toMatch(/^M/);
+    expect(s.iconSrc).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("Unknown Material Design icon: warns and uses a placeholder", () => {
+    const warn = vi.fn();
+    load({ services: [svc({ icon: "mdi-not-an-icon-xyz" })] }, warn);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("not a Material Design icon"));
+  });
+
+  it.each([["hl-Prowlarr", "/icons/hl/prowlarr"], ["sh-cubecoders-amp", "/icons/sh/cubecoders-amp"]])("Remote icon %s is served by the dashboard", (icon, src) => {
+    const warn = vi.fn();
+    const [s] = load({ services: [svc({ icon })] }, warn).services;
+    expect(s).toMatchObject({ iconSrc: src, iconPath: null });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("Malformed remote icon name: warns, placeholder, no URL", () => {
+    const warn = vi.fn();
+    const [s] = load({ services: [svc({ icon: "hl-../etc/passwd" })] }, warn).services;
+    expect(s.iconSrc).toBeNull();
+    expect(s.iconPath).toMatch(/^M/);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("not a valid Dashboard Icons name"));
+  });
 });
 
 describe("Service monitor matching", () => {

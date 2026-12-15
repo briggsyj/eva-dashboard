@@ -5,4 +5,5 @@ export default [
   route("api/status", "routes/api.status.ts"),
   route("api/system", "routes/api.system.ts"),
   route("healthz", "routes/healthz.ts"),
+  route("icons/:set/:name", "routes/icons.ts"),
 ] satisfies RouteConfig;

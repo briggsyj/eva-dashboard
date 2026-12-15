@@ -13,10 +13,12 @@ import type { BeatStatus, MonitorView, NoticeView, ServiceView, StatusPayload, S
 import { getConfig } from "~/server/config.server";
 import { getStatus } from "~/server/kuma.server";
 import { getSystem } from "~/server/glances.server";
+import { warmIcons } from "~/server/icons.server";
 import { SystemSection } from "~/components/SystemSection";
 
 export async function loader() {
   const cfg = getConfig();
+  warmIcons(cfg.services.map((s) => s.iconSrc));
   return {
     title: cfg.title,
     services: cfg.services,
@@ -110,12 +112,12 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; iconPath: string | null; group: string; state: BeatStatus | "none" | "missing" };
+type Item = { key: string; name: string; description: string; url: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing" };
 
 function Quicklink({ it }: { it: Item }) {
   const body = (
     <>
-      <span className="ql-icon">{it.iconPath ? <Icon path={it.iconPath} size={28} /> : null}</span>
+      <span className="ql-icon"><Icon path={it.iconPath} src={it.iconSrc} size={28} /></span>
       <span className="ql-text">
         <b>{it.name}</b>
         <small>{it.description}</small>
@@ -145,7 +147,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     const m = s.monitor ? byName.get(s.monitor) : undefined;
     if (m) matched.add(m.name);
     return {
-      key: s.name, name: s.name, description: s.description, url: s.url, iconPath: s.iconPath, group: s.group,
+      key: s.name, name: s.name, description: s.description, url: s.url, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
     } as Item;
   });
@@ -158,7 +160,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
     .filter((m: MonitorView) => !matched.has(m.name))
-    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, group: "UNLISTED", state: m.status }));
+    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
 
