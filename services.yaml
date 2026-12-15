@@ -20,11 +20,10 @@ services:
   # name, icon (a SimpleIcons slug: simpleicons.org), description, group and url are required.
   # monitor is optional: the Uptime Kuma monitor name to show status for.
   #   omitted -> uses `name`;  monitor: false -> no status lamp
-  - { name: Jellyfin,       icon: jellyfin,       description: Movies and TV,           group: Media, url: "http://home.lan:8096" }
-  - { name: Sonarr,         icon: sonarr,         description: TV library manager,     group: Media, url: "http://home.lan:8989" }
-  - { name: Radarr,         icon: radarr,         description: Movie library manager,  group: Media, url: "http://home.lan:7878" }
-  - { name: qBittorrent,    icon: qbittorrent,    description: Downloads,              group: Media, url: "http://home.lan:8080" }
-  - { name: Immich,         icon: immich,         description: Photos and videos,      group: Media, url: "http://home.lan:2283" }
+  - { name: Immich,         icon: immich,         description: Photos and videos,      group: Life, url: "http://home.lan:2283" }
+  - { name: Mealie,         icon: mealie,         description: Recipes and meal plans, group: Life, url: "http://home.lan:9925" }
+  - { name: Actual Budget,  icon: actualbudget,   description: Household budget,       group: Life, url: "http://home.lan:5006" }
+  - { name: Frigate,        icon: frigate,        description: Camera recordings,      group: Life, url: "http://home.lan:5000" }
   - { name: Home Assistant, icon: homeassistant,  description: Lights and automation, group: Home, url: "http://home.lan:8123" }
   - { name: Pi-hole,        icon: pihole,         description: Ad blocking,            group: Home, url: "http://home.lan:8053" }
   - { name: Vaultwarden,    icon: vaultwarden,    description: Passwords,              group: Home, url: "http://home.lan:8222" }

@@ -164,8 +164,8 @@ hosts:                                # optional: the physical machines
   - { name: NAS, glances: "http://192.168.1.11:61208", disk: /volume1 }
 
 services:
-  - { name: Jellyfin, icon: jellyfin, description: Movies and TV, group: Media, url: "http://192.168.1.10:8096" }
-  - { name: Sonarr, icon: sonarr, description: TV, group: Media, url: "http://192.168.1.10:8989", monitor: "Sonarr (web)" }
+  - { name: Immich, icon: immich, description: Photos and videos, group: Life, url: "http://192.168.1.10:2283" }
+  - { name: Mealie, icon: mealie, description: Recipes, group: Life, url: "http://192.168.1.10:9925", monitor: "Mealie (web)" }
   - { name: Uptime Kuma, icon: uptimekuma, description: Monitoring, group: Infra, url: "http://192.168.1.10:3001", monitor: false }
 ```
 
@@ -184,7 +184,7 @@ docker compose exec dashboard npm run check:kuma
 
 ```text
 == Monitor names (services.yaml vs status page)
-FAIL  service "Sonarr": no monitor named "Sonar" on the status page; did you mean "Sonarr"?
+FAIL  service "Mealie": no monitor named "Meali" on the status page; did you mean "Mealie"?
 
 == Glances  NAS  http://192.168.1.11:61208
 FAIL  NAS: disk "/volume1" is not a mount point Glances reports; it reports: /, /volume2

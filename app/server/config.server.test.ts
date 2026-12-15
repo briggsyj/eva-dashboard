@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "./config.server";
 
-const svc = (o: Record<string, unknown> = {}) => ({ name: "Jellyfin", icon: "jellyfin", description: "Movies", group: "Media", url: "http://nas.lan:8096", ...o });
+const svc = (o: Record<string, unknown> = {}) => ({ name: "Frigate", icon: "frigate", description: "Cameras", group: "Life", url: "http://nas.lan:5000", ...o });
 const yaml = (doc: unknown) => JSON.stringify(doc); // JSON is valid YAML
 const load = (doc: unknown, warn: (m: string) => void = () => {}) => parseConfig(yaml(doc), warn);
 const problems = (doc: unknown) => {
@@ -24,7 +24,7 @@ describe("Services list is required", () => {
 
 describe("Service fields", () => {
   it("Missing fields: names position, name and the fields", () => {
-    expect(problems({ services: [svc(), svc({ name: "Sonarr", icon: "", url: undefined })] })).toContain("services[1] (Sonarr): missing icon, url");
+    expect(problems({ services: [svc(), svc({ name: "Mealie", icon: "", url: undefined })] })).toContain("services[1] (Mealie): missing icon, url");
   });
 
   it.each(["nas.lan", "ftp://nas.lan"])("Invalid URL: %s", (url) => {
@@ -35,41 +35,41 @@ describe("Service fields", () => {
     expect(load({ services: [svc({ url: "https://nas.lan" })] }).services[0].url).toBe("https://nas.lan");
   });
 
-  it("Duplicate name: second of Plex/plex is reported", () => {
-    const msg = problems({ services: [svc({ name: "Plex" }), svc({ name: "plex" })] });
-    expect(msg).toContain('services[1]: duplicate service name "plex"');
+  it("Duplicate name: second of Mealie/mealie is reported", () => {
+    const msg = problems({ services: [svc({ name: "Mealie" }), svc({ name: "mealie" })] });
+    expect(msg).toContain('services[1]: duplicate service name "mealie"');
     expect(msg).toContain("services.yaml has 1 problem:");
   });
 
   it("Duplicate of an invalid service: only the bad URL is reported", () => {
-    const msg = problems({ services: [svc({ name: "Plex", url: "nas.lan" }), svc({ name: "plex" })] });
-    expect(msg).toContain("services[0] (Plex): url must be");
+    const msg = problems({ services: [svc({ name: "Mealie", url: "nas.lan" }), svc({ name: "mealie" })] });
+    expect(msg).toContain("services[0] (Mealie): url must be");
     expect(msg).not.toContain("duplicate");
   });
 });
 
 describe("All problems reported together", () => {
   it("Several problems: counted and all listed", () => {
-    const msg = problems({ services: [svc({ url: "nas.lan" }), svc({ name: "Sonarr", group: "" })] });
+    const msg = problems({ services: [svc({ url: "nas.lan" }), svc({ name: "Mealie", group: "" })] });
     expect(msg).toMatch(/^services\.yaml has 2 problems:/);
-    expect(msg).toContain("services[0] (Jellyfin): url must be");
-    expect(msg).toContain("services[1] (Sonarr): missing group");
+    expect(msg).toContain("services[0] (Frigate): url must be");
+    expect(msg).toContain("services[1] (Mealie): missing group");
   });
 });
 
 describe("Groups", () => {
   it("Group order and case", () => {
-    const groups = ["Media", "Home", "media", "Infra"];
+    const groups = ["Life", "Home", "life", "Infra"];
     const cfg = load({ services: groups.map((group, i) => svc({ name: `S${i}`, group })) });
-    expect(cfg.groups).toEqual(["MEDIA", "HOME", "INFRA"]);
-    expect(cfg.services[2].group).toBe("MEDIA");
+    expect(cfg.groups).toEqual(["LIFE", "HOME", "INFRA"]);
+    expect(cfg.services[2].group).toBe("LIFE");
   });
 });
 
 describe("Service icons", () => {
   it("Known slug, any case", () => {
     const warn = vi.fn();
-    const [s] = load({ services: [svc({ icon: "Jellyfin" })] }, warn).services;
+    const [s] = load({ services: [svc({ icon: "Frigate" })] }, warn).services;
     expect(s.iconPath).toMatch(/^M/);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -85,11 +85,11 @@ describe("Service icons", () => {
 
 describe("Service monitor matching", () => {
   const [def, explicit, off] = load({
-    services: [svc({ name: "Sonarr" }), svc({ name: "Radarr", monitor: "Radarr (web)" }), svc({ name: "Kuma", monitor: false })],
+    services: [svc({ name: "Mealie" }), svc({ name: "Actual Budget", monitor: "Actual Budget (web)" }), svc({ name: "Kuma", monitor: false })],
   }).services;
-  it("Default monitor", () => expect(def).toMatchObject({ monitor: "Sonarr", monitorExplicit: false }));
-  it("Explicit monitor", () => expect(explicit).toMatchObject({ monitor: "Radarr (web)", monitorExplicit: true }));
-  it("Not monitored", () => expect(off).toMatchObject({ monitor: null, url: "http://nas.lan:8096" }));
+  it("Default monitor", () => expect(def).toMatchObject({ monitor: "Mealie", monitorExplicit: false }));
+  it("Explicit monitor", () => expect(explicit).toMatchObject({ monitor: "Actual Budget (web)", monitorExplicit: true }));
+  it("Not monitored", () => expect(off).toMatchObject({ monitor: null, url: "http://nas.lan:5000" }));
 });
 
 describe("Machines", () => {

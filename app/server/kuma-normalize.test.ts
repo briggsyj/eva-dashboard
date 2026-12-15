@@ -16,9 +16,9 @@ describe("status page (kuma-status: Monitors come from the status page)", () => 
   it("lists each monitor with id, name and group", () => {
     const { monitors } = parsePage(page);
     expect(monitors).toEqual([
-      { id: 1, name: "Jellyfin", group: "Media" },
-      { id: 3, name: "Radarr", group: "Media" },
-      { id: 5, name: "Immich", group: "Media" },
+      { id: 1, name: "Frigate", group: "Life" },
+      { id: 3, name: "Mealie", group: "Life" },
+      { id: 5, name: "Immich", group: "Life" },
     ]);
   });
 
@@ -38,8 +38,8 @@ describe("heartbeats (kuma-status: Monitor state)", () => {
 
   it("maps 0 down, 1 up, 2 pending from the latest heartbeat", () => {
     const out = parseHeartbeats(incident, monitors);
-    expect(byName(out, "Jellyfin").status).toBe(1);
-    expect(byName(out, "Radarr").status).toBe(2);
+    expect(byName(out, "Frigate").status).toBe(1);
+    expect(byName(out, "Mealie").status).toBe(2);
     expect(byName(out, "Immich").status).toBe(0);
     expect(parseHeartbeats(nominal, monitors).every((m) => m.status === 1)).toBe(true);
   });
@@ -80,7 +80,7 @@ describe("heartbeats (kuma-status: Monitor details)", () => {
 
   it("reports latest ping, 24h uptime and message", () => {
     expect(byName(out, "Immich")).toMatchObject({ ping: null, uptime24: 0.912, message: "connect ECONNREFUSED 10.0.0.12:2283" });
-    expect(byName(out, "Radarr")).toMatchObject({ ping: 1840 });
+    expect(byName(out, "Mealie")).toMatchObject({ ping: 1840 });
     expect(byName(parseHeartbeats(edge, edgeMonitors), "Fresh").uptime24).toBeNull();
   });
 });

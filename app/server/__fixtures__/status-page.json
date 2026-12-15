@@ -15,18 +15,18 @@
  "publicGroupList": [
   {
    "id": 1,
-   "name": "Media",
+   "name": "Life",
    "weight": 1,
    "monitorList": [
     {
      "id": 1,
-     "name": "Jellyfin",
+     "name": "Frigate",
      "sendUrl": 0,
      "type": "http"
     },
     {
      "id": 3,
-     "name": "Radarr",
+     "name": "Mealie",
      "sendUrl": 0,
      "type": "http"
     },

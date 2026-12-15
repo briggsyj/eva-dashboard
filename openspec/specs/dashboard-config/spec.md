@@ -41,11 +41,11 @@ Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `
 - **THEN** loading fails with an error saying the url must be an absolute http(s) URL
 
 #### Scenario: Duplicate name
-- **WHEN** two otherwise valid services are named `Plex` and `plex`
+- **WHEN** two otherwise valid services are named `Mealie` and `mealie`
 - **THEN** loading fails with a duplicate service name error for the second one
 
 #### Scenario: Duplicate of an invalid service
-- **WHEN** a service named `Plex` has a bad URL and a later service is also named `plex`
+- **WHEN** a service named `Mealie` has a bad URL and a later service is also named `mealie`
 - **THEN** only the bad URL is reported; the later service is not reported as a duplicate
 
 ### Requirement: All problems reported together
@@ -59,15 +59,15 @@ When the file has problems, the app SHALL report every problem it found in one e
 A service's `group` SHALL be shown in upper case. Groups SHALL be ordered by their first appearance in the file.
 
 #### Scenario: Group order and case
-- **WHEN** services appear with groups `Media`, `Home`, `media`, `Infra`
-- **THEN** the groups are `MEDIA`, `HOME`, `INFRA` in that order
+- **WHEN** services appear with groups `Life`, `Home`, `life`, `Infra`
+- **THEN** the groups are `LIFE`, `HOME`, `INFRA` in that order
 
 ### Requirement: Service icons
 A service's `icon` SHALL be a SimpleIcons slug, matched without regard to case, resolved on the server. An unknown slug SHALL produce a warning in the log and a placeholder icon, not a failure.
 
 #### Scenario: Known slug
-- **WHEN** a service has `icon: Jellyfin`
-- **THEN** the service is shown with the SimpleIcons Jellyfin icon
+- **WHEN** a service has `icon: Frigate`
+- **THEN** the service is shown with the SimpleIcons Frigate icon
 
 #### Scenario: Unknown slug
 - **WHEN** a service has `icon: not-a-brand`
@@ -77,12 +77,12 @@ A service's `icon` SHALL be a SimpleIcons slug, matched without regard to case, 
 Each service SHALL be linked to a Kuma monitor by name. By default the monitor name is the service name; `monitor: "<name>"` names a different Kuma monitor; `monitor: false` means the service is not monitored.
 
 #### Scenario: Default monitor
-- **WHEN** a service named `Sonarr` has no `monitor` key
-- **THEN** its status comes from the Kuma monitor named `Sonarr`
+- **WHEN** a service named `Mealie` has no `monitor` key
+- **THEN** its status comes from the Kuma monitor named `Mealie`
 
 #### Scenario: Explicit monitor
-- **WHEN** a service has `monitor: "Sonarr (web)"`
-- **THEN** its status comes from the Kuma monitor named `Sonarr (web)`
+- **WHEN** a service has `monitor: "Actual Budget (web)"`
+- **THEN** its status comes from the Kuma monitor named `Actual Budget (web)`
 
 #### Scenario: Not monitored
 - **WHEN** a service has `monitor: false`

@@ -17,11 +17,11 @@ describe("summary figures", () => {
   it("counts up monitors, averages known uptimes and finds the slowest", () => {
     const s = summarise([
       mon("Immich", 0, { ping: null, uptime24: 0.9 }),
-      mon("Radarr", 2, { ping: 1840, uptime24: 1 }),
-      mon("Jellyfin", 1, { ping: 12, uptime24: null }),
+      mon("Mealie", 2, { ping: 1840, uptime24: 1 }),
+      mon("Frigate", 1, { ping: 12, uptime24: null }),
     ]);
     expect(s).toMatchObject({ total: 3, up: 1, avgUptime: 0.95, overall: "down" });
-    expect(s.slowest?.name).toBe("Radarr");
+    expect(s.slowest?.name).toBe("Mealie");
   });
 
   it("no uptimes or pings: nulls", () => {

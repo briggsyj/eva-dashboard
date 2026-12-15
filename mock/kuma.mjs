@@ -27,7 +27,7 @@ function beatsFor(m) {
   const tail = (statuses, patch) => statuses.forEach((s, k) => Object.assign(list[100 - statuses.length + k], { status: s, ...patch(s) }));
   if (scenario === "incident") {
     if (m.name === "Immich") tail([1, 1, 0, 0, 0, 0, 0, 0, 0, 0], (s) => (s === 0 ? { ping: null, msg: "connect ECONNREFUSED 10.0.0.12:2283" } : {}));
-    if (m.name === "Radarr") tail([1, 1, 1, 2, 2, 1, 2, 2], (s) => (s === 2 ? { ping: 1840, msg: "timeout of 48000ms exceeded (retrying)" } : {}));
+    if (m.name === "Mealie") tail([1, 1, 1, 2, 2, 1, 2, 2], (s) => (s === 2 ? { ping: 1840, msg: "timeout of 48000ms exceeded (retrying)" } : {}));
   }
   return list.map((b, i) => ({ ...b, time: utc(now - (99 - i) * 60_000) }));
 }

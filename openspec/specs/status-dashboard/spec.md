@@ -10,7 +10,7 @@ The single dashboard page: quicklinks that household members use to open service
 The page SHALL derive one overall state from all monitors: down if any is down, otherwise degraded if any is pending, otherwise nominal.
 
 #### Scenario: One down, one pending
-- **WHEN** Immich is down and Radarr is pending
+- **WHEN** Immich is down and Mealie is pending
 - **THEN** the overall state is down
 
 ### Requirement: Header
@@ -38,8 +38,8 @@ The page SHALL show a verdict: "ALL NOMINAL", "DEGRADED", "N SERVICE(S) DOWN", o
 While fresh, the verdict SHALL tag up to four affected monitors by name, marked LOST (down) or SLOW (pending), and show an alarm plate: ALERT when any is down, CAUTION when only degraded. When stale it SHALL show NO LINK and no tags.
 
 #### Scenario: Only degraded
-- **WHEN** Radarr is pending and nothing is down
-- **THEN** the verdict shows a SLOW tag for RADARR and a CAUTION plate
+- **WHEN** Mealie is pending and nothing is down
+- **THEN** the verdict shows a SLOW tag for MEALIE and a CAUTION plate
 
 ### Requirement: Summary figures
 Under the verdict the page SHALL show monitors up out of total, the average 24-hour uptime across monitors, and the median last response time of the monitored services that are not down.
@@ -77,21 +77,21 @@ While fresh, the page SHALL show one timer per affected monitor, down ones first
 - **THEN** a red timer reads 0:07:05 under DOWN FOR with "SINCE 03:30" and Immich's error
 
 #### Scenario: Degraded
-- **WHEN** Radarr is pending
-- **THEN** a yellow timer reads DEGRADED FOR with Radarr's message and last ping
+- **WHEN** Mealie is pending
+- **THEN** a yellow timer reads DEGRADED FOR with Mealie's message and last ping
 
 ### Requirement: Quicklinks
 The page SHALL list every configured service as a link tile in its group, in config order, showing its icon, name, description and a status lamp. Selecting a tile SHALL open the service's URL.
 
 #### Scenario: Open a service
-- **WHEN** a user selects the Jellyfin tile
-- **THEN** the browser opens the Jellyfin URL from the config
+- **WHEN** a user selects the Frigate tile
+- **THEN** the browser opens the Frigate URL from the config
 
 ### Requirement: Quicklink status
 A tile's lamp and border SHALL reflect its monitor: up, DEGRADED, or DOWN (blinking, unless the user prefers reduced motion). A service with `monitor: false` SHALL show an empty lamp; one whose named monitor is not on the status page SHALL show NO MONITOR.
 
 #### Scenario: Missing monitor
-- **WHEN** a service has `monitor: "Sonarr (web)"` and no such monitor is on the status page
+- **WHEN** a service has `monitor: "Actual Budget (web)"` and no such monitor is on the status page
 - **THEN** its tile shows NO MONITOR
 
 ### Requirement: Unlisted monitors
@@ -112,8 +112,8 @@ When the config has an internet monitor or machines, the page SHALL show a SYSTE
 The SYSTEM section SHALL chart each monitored service's last response time on a logarithmic scale, show the slowest service with its time, and list services with no reply (down).
 
 #### Scenario: Slow service
-- **WHEN** Radarr answered in 1840 ms and the rest under 100 ms
-- **THEN** Radarr's column is highest and the chart reads SLOWEST RADARR 1840MS
+- **WHEN** Mealie answered in 1840 ms and the rest under 100 ms
+- **THEN** Mealie's column is highest and the chart reads SLOWEST MEALIE 1840MS
 
 ### Requirement: Internet latency panel
 With an internet monitor, the page SHALL show its latest ping, the slow limit and the peak of recent pings, reading CLEAR, SLOW (over `warn_ms`) or NO REPLY (down). The waveform SHALL cross into its alert colour at the limit and stop when there is no reply.
