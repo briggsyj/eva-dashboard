@@ -24,5 +24,5 @@ Run `npx openspec validate --all` before finishing a change, and `npx openspec l
 
 ## Checks
 
-- `npm run typecheck` must pass, and `npm test` too once tests exist (there are none yet, so it currently reports no test files).
-- For UI changes, run the app against the mock (`npm run mock:kuma`, then `npm run dev` with `KUMA_URL=http://127.0.0.1:3399`) and look at it.
+- `npm run typecheck` must pass, and `npm test` too.
+- For UI changes, run the app against the mock (`npm run mock:kuma`, then `npm run dev:mock`; both use `mock/services.yaml`) and look at it.

@@ -9,7 +9,7 @@ const PORT = Number(process.env.PORT ?? 3399);
 const SLUG = process.env.STATUS_SLUG ?? "home";
 let scenario = process.env.SCENARIO ?? "nominal";
 
-const cfg = parse(readFileSync(process.env.CONFIG_PATH ?? "./services.yaml", "utf8"));
+const cfg = parse(readFileSync(process.env.CONFIG_PATH ?? "./mock/services.yaml", "utf8"));
 const svc = cfg.services.filter((s) => s.monitor !== false);
 const monitors = svc.map((s, i) => ({ id: i + 1, name: s.name, group: s.group }));
 for (const h of cfg.hosts ?? []) if (h.monitor !== false) monitors.push({ id: monitors.length + 1, name: h.monitor ?? h.name, group: "MACHINES", host: true });

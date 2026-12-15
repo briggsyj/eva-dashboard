@@ -99,4 +99,6 @@ a.ql:hover, a.ql:focus-visible { border-color: var(--eu-accent); background: var
 .host-none { font: 400 14px/1 var(--eva-mono); color: var(--eu-muted); padding: 18px 0; letter-spacing: 0.08em; }
 .system-disk .eu-life-box { box-sizing: border-box; height: 100%; }
 .system-net .eu-wf { box-sizing: border-box; min-width: 0; overflow: hidden; }
+/* same height as the CPU chart it stands in for, so the SYSTEM grid keeps its shape */
+.cpu-wait { min-height: 349px; }
 .host-box { height: 100%; box-sizing: border-box; display: grid; place-items: center; border: 1px solid var(--eu-border-soft); background: var(--eu-surface); }

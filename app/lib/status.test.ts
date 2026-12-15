@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { overallOf, summarise } from "./status";
+import type { BeatStatus, MonitorView } from "./types";
+
+const mon = (name: string, status: BeatStatus, o: Partial<MonitorView> = {}): MonitorView => ({
+  id: 0, name, group: "G", status, ping: 20, uptime24: 1, beats: [], pings: [], message: "", ...o,
+});
+
+describe("status-dashboard: Overall state", () => {
+  it("One down, one pending: down", () => expect(overallOf([1, 0, 2])).toBe("down"));
+  it("pending without down: degraded", () => expect(overallOf([1, 2, 1])).toBe("degraded"));
+  it("all up: nominal", () => expect(overallOf([1, 1])).toBe("nominal"));
+  it("no monitors: nominal", () => expect(overallOf([])).toBe("nominal"));
+});
+
+describe("summary figures", () => {
+  it("counts up monitors, averages known uptimes and finds the slowest", () => {
+    const s = summarise([
+      mon("Immich", 0, { ping: null, uptime24: 0.9 }),
+      mon("Radarr", 2, { ping: 1840, uptime24: 1 }),
+      mon("Jellyfin", 1, { ping: 12, uptime24: null }),
+    ]);
+    expect(s).toMatchObject({ total: 3, up: 1, avgUptime: 0.95, overall: "down" });
+    expect(s.slowest?.name).toBe("Radarr");
+  });
+
+  it("no uptimes or pings: nulls", () => {
+    expect(summarise([mon("A", 1, { ping: null, uptime24: null })])).toMatchObject({ avgUptime: null, slowest: null });
+  });
+});

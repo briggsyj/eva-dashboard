@@ -1,0 +1,35 @@
+# Config for local development against the mock (npm run mock:kuma, then npm run dev:mock). Not for the NUC.
+title: HOME // STATUS
+
+# Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
+internet:
+  monitor: Cloudflare 1.1.1.1
+  label: 1.1.1.1
+  warn_ms: 100
+
+# Machines. monitor = a Kuma ping/TCP monitor for reachability (default: the name).
+# glances = that machine's Glances REST address (run `glances -w`); from Docker use the host's LAN address.
+# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000).
+hosts:
+  - { name: NUC, glances: "http://127.0.0.1:61208" }
+  - { name: NAS, glances: "http://127.0.0.1:61209", disk: /mnt/tank }
+
+services:
+  # name, icon (a SimpleIcons slug: simpleicons.org), description, group and url are required.
+  # monitor is optional: the Uptime Kuma monitor name to show status for.
+  #   omitted -> uses `name`;  monitor: false -> no status lamp
+  - { name: Jellyfin,       icon: jellyfin,       description: Movies and TV,           group: Media, url: "http://home.lan:8096" }
+  - { name: Sonarr,         icon: sonarr,         description: TV library manager,     group: Media, url: "http://home.lan:8989" }
+  - { name: Radarr,         icon: radarr,         description: Movie library manager,  group: Media, url: "http://home.lan:7878" }
+  - { name: qBittorrent,    icon: qbittorrent,    description: Downloads,              group: Media, url: "http://home.lan:8080" }
+  - { name: Immich,         icon: immich,         description: Photos and videos,      group: Media, url: "http://home.lan:2283" }
+  - { name: Home Assistant, icon: homeassistant,  description: Lights and automation, group: Home, url: "http://home.lan:8123" }
+  - { name: Pi-hole,        icon: pihole,         description: Ad blocking,            group: Home, url: "http://home.lan:8053" }
+  - { name: Vaultwarden,    icon: vaultwarden,    description: Passwords,              group: Home, url: "http://home.lan:8222" }
+  - { name: Paperless-ngx,  icon: paperlessngx,   description: Scanned documents,     group: Home, url: "http://home.lan:8000" }
+  - { name: Nextcloud,      icon: nextcloud,      description: Files and calendar,     group: Home, url: "http://home.lan:8443" }
+  - { name: Proxmox,        icon: proxmox,        description: Virtual machines,      group: Infra, url: "https://home.lan:8006" }
+  - { name: Portainer,      icon: portainer,      description: Containers,             group: Infra, url: "https://home.lan:9443" }
+  - { name: Grafana,        icon: grafana,        description: Graphs and metrics,    group: Infra, url: "http://home.lan:3000" }
+  - { name: Gitea,          icon: gitea,          description: Code hosting,           group: Infra, url: "http://home.lan:3001" }
+  - { name: Uptime Kuma,    icon: uptimekuma,     description: Service monitoring,    group: Infra, url: "http://home.lan:3002", monitor: false }

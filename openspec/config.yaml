@@ -10,6 +10,11 @@ context: |
   UI uses EVA-UI components copied into app/components/evangelion (original theme); avoid ones needing @ui-sdk/react.
   Kuma's maintenance state is shown as up; there is no maintenance UI.
 
+rules:
+  proposal:
+    - Before writing the proposal, ask the user up to 5 targeted questions about ambiguous behaviour, edge cases and acceptance criteria, one round, and wait for the answers
+    - Record each question and its answer in the proposal; anything left unanswered goes under Open Questions in design.md
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.

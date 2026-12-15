@@ -1,0 +1,14 @@
+node_modules
+build
+.react-router
+.git
+.github
+.claude
+.agents
+openspec
+mock
+services.yaml
+.env
+*.md
+**/*.test.ts
+app/server/__fixtures__
