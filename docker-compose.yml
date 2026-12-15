@@ -1,0 +1,28 @@
+# eva-dashboard on the NUC. Put this file, .env (from .env.example) and services.yaml in one folder, then:
+#   docker compose up -d                        start (and start again after a reboot)
+#   docker compose restart                      apply an edit to services.yaml
+#   docker compose pull && docker compose up -d update to the latest release
+#   docker compose exec dashboard npm run check:kuma   check Kuma, services.yaml and Glances
+services:
+  dashboard:
+    image: ghcr.io/briggsyj/eva-dashboard:${EVA_TAG:-latest}
+    # build: .        # uncomment to build on the NUC instead of pulling from GHCR
+    container_name: eva-dashboard
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KUMA_URL: ${KUMA_URL:?set KUMA_URL in .env, e.g. KUMA_URL=http://192.168.1.20:3001}
+      STATUS_SLUG: ${STATUS_SLUG:-home}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./services.yaml:/config/services.yaml:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

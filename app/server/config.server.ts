@@ -1,0 +1,136 @@
+import fs from "node:fs";
+import { parse } from "yaml";
+import * as simpleIcons from "simple-icons";
+import type { HostView, ServiceView } from "~/lib/types";
+
+export interface InternetConfig {
+  /** Kuma monitor (a ping monitor to 1.1.1.1, say) that must be on the status page */
+  monitor: string;
+  /** short caption, e.g. "1.1.1.1" */
+  label: string;
+  /** latency above this reads as slow */
+  warnMs: number;
+}
+
+export interface HostConfig extends HostView {
+  /** Glances REST base URL, e.g. http://nas.lan:61208 */
+  glances: string | null;
+  /** filesystem mount point to report, default "/" */
+  disk: string;
+  /** network interface to report; default: the busiest non-loopback one */
+  iface: string | null;
+  /** link speed used to turn throughput into a percentage */
+  linkMbit: number;
+}
+
+export interface DashboardConfig {
+  hosts: HostConfig[];
+  title: string;
+  internet: InternetConfig | null;
+  services: ServiceView[];
+  /** group names in order of first appearance in the YAML */
+  groups: string[];
+}
+
+type Icon = { slug: string; path: string };
+let iconIndex: Map<string, string> | null = null;
+function iconPath(slug: string): string | undefined {
+  iconIndex ??= new Map(
+    Object.values(simpleIcons as Record<string, unknown>)
+      .filter((v): v is Icon => typeof v === "object" && v !== null && "slug" in v && "path" in v)
+      .map((i) => [i.slug, i.path]),
+  );
+  return iconIndex.get(slug.toLowerCase());
+}
+
+/** Shown when a slug is not in SimpleIcons: a plain rounded square with a dot. */
+const FALLBACK_ICON = "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
+
+const asText = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/** Turns the YAML text into a config, or throws one error listing every problem. */
+export function parseConfig(text: string, warn: (m: string) => void = console.warn): DashboardConfig {
+  const doc = parse(text) as unknown;
+  const errors: string[] = [];
+  if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
+    throw new Error("services.yaml must contain a top-level `services:` list");
+  }
+  const root = doc as { title?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const services: ServiceView[] = [];
+  const seen = new Set<string>();
+
+  const hosts: HostConfig[] = [];
+  (Array.isArray(root.hosts) ? root.hosts : []).forEach((raw, i) => {
+    const h = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+    const name = asText(h.name);
+    if (!name) return void errors.push(`hosts[${i}]: missing name`);
+    const glances = asText(h.glances).replace(/\/+$/, "") || null;
+    if (glances && !/^https?:\/\//.test(glances)) return void errors.push(`hosts[${i}] (${name}): glances must be an http(s) URL`);
+    const linkMbit = h.link_mbit == null ? 1000 : Number(h.link_mbit);
+    if (!(linkMbit > 0)) return void errors.push(`hosts[${i}] (${name}): link_mbit must be a positive number`);
+    hosts.push({
+      name, glances, linkMbit, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
+      monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
+    });
+  });
+
+  root.services.forEach((raw, i) => {
+    const at = `services[${i}]`;
+    if (typeof raw !== "object" || raw === null) return void errors.push(`${at}: must be a mapping`);
+    const s = raw as Record<string, unknown>;
+    const name = asText(s.name);
+    const missing = ["name", "icon", "description", "group", "url"].filter((k) => !asText(s[k]));
+    if (missing.length) return void errors.push(`${at}${name ? ` (${name})` : ""}: missing ${missing.join(", ")}`);
+    const url = asText(s.url);
+    try {
+      const u = new URL(url);
+      if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
+    } catch {
+      return void errors.push(`${at} (${name}): url must be an absolute http(s) URL, got "${url}"`);
+    }
+    if (seen.has(name.toLowerCase())) return void errors.push(`${at}: duplicate service name "${name}"`);
+    seen.add(name.toLowerCase());
+
+    const slug = asText(s.icon);
+    let path = iconPath(slug);
+    if (!path) {
+      warn(`[config] ${name}: icon "${slug}" is not a SimpleIcons slug (see simpleicons.org); using a placeholder`);
+      path = FALLBACK_ICON;
+    }
+    // monitor: "Exact Kuma name" | false (not monitored) | omitted (same as the service name)
+    let monitor: string | null = name;
+    let monitorExplicit = false;
+    if (s.monitor === false) monitor = null;
+    else if (asText(s.monitor)) (monitor = asText(s.monitor)), (monitorExplicit = true);
+    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, iconPath: path, monitor, monitorExplicit });
+  });
+
+  let internet: InternetConfig | null = null;
+  if (root.internet != null) {
+    const i = root.internet as Record<string, unknown>;
+    const warnMs = i.warn_ms == null ? 100 : Number(i.warn_ms);
+    if (typeof i !== "object" || !asText(i.monitor)) errors.push("internet: needs a `monitor:` (the Kuma monitor name)");
+    else if (!(warnMs > 0)) errors.push("internet: warn_ms must be a positive number");
+    else internet = { monitor: asText(i.monitor), label: asText(i.label) || "INTERNET", warnMs };
+  }
+
+  if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
+  return { title: asText(root.title) || "HOME // STATUS", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+}
+
+let cached: DashboardConfig | null = null;
+
+/** Read once per process: edit services.yaml, then restart the container. */
+export function getConfig(): DashboardConfig {
+  if (cached) return cached;
+  const file = process.env.CONFIG_PATH ?? "./services.yaml";
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : e}`);
+  }
+  cached = parseConfig(text);
+  console.log(`[config] ${cached.services.length} services in ${cached.groups.length} groups from ${file}`);
+  return cached;
+}

@@ -1,0 +1,118 @@
+# Spec Delta
+
+## Purpose
+
+Defines how the dashboard is configured: the services, machines and internet monitor it shows come from one YAML file that the owner edits by hand.
+
+## ADDED Requirements
+
+### Requirement: Config file location and lifetime
+The app SHALL read its configuration from the file named by `CONFIG_PATH`, defaulting to `./services.yaml`, once per process. Edits take effect only after a restart.
+
+#### Scenario: Default path
+- **WHEN** `CONFIG_PATH` is not set
+- **THEN** the app reads `./services.yaml`
+
+#### Scenario: Edit without restart
+- **GIVEN** the app is running
+- **WHEN** the owner edits the config file
+- **THEN** the page keeps showing the configuration that was read at start-up
+
+#### Scenario: Unreadable file
+- **WHEN** the config file does not exist or cannot be read
+- **THEN** the app fails with an error naming the path and the reason
+
+### Requirement: Services list is required
+The config file SHALL contain a top-level `services:` list; otherwise loading fails.
+
+#### Scenario: No services list
+- **WHEN** the file has no `services:` key, or it is not a list
+- **THEN** loading fails with "services.yaml must contain a top-level `services:` list"
+
+### Requirement: Service fields
+Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `url`. The `url` SHALL be an absolute http or https URL. Service names SHALL be unique, ignoring case, among services that pass the other checks.
+
+#### Scenario: Missing fields
+- **WHEN** a service lacks `icon` and `url`
+- **THEN** loading fails with an error naming the service's position, its name if given, and the missing fields
+
+#### Scenario: Invalid URL
+- **WHEN** a service's `url` is `nas.lan` or `ftp://nas.lan`
+- **THEN** loading fails with an error saying the url must be an absolute http(s) URL
+
+#### Scenario: Duplicate name
+- **WHEN** two otherwise valid services are named `Plex` and `plex`
+- **THEN** loading fails with a duplicate service name error for the second one
+
+#### Scenario: Duplicate of an invalid service
+- **WHEN** a service named `Plex` has a bad URL and a later service is also named `plex`
+- **THEN** only the bad URL is reported; the later service is not reported as a duplicate
+
+### Requirement: All problems reported together
+When the file has problems, the app SHALL report every problem it found in one error, with a count, rather than stopping at the first.
+
+#### Scenario: Several problems
+- **WHEN** one service has a bad URL and another is missing its group
+- **THEN** the error says "services.yaml has 2 problems" and lists both
+
+### Requirement: Groups
+A service's `group` SHALL be shown in upper case. Groups SHALL be ordered by their first appearance in the file.
+
+#### Scenario: Group order and case
+- **WHEN** services appear with groups `Media`, `Home`, `media`, `Infra`
+- **THEN** the groups are `MEDIA`, `HOME`, `INFRA` in that order
+
+### Requirement: Service icons
+A service's `icon` SHALL be a SimpleIcons slug, matched without regard to case, resolved on the server. An unknown slug SHALL produce a warning in the log and a placeholder icon, not a failure.
+
+#### Scenario: Known slug
+- **WHEN** a service has `icon: Jellyfin`
+- **THEN** the service is shown with the SimpleIcons Jellyfin icon
+
+#### Scenario: Unknown slug
+- **WHEN** a service has `icon: not-a-brand`
+- **THEN** the log warns that the slug is not a SimpleIcons slug and the service is shown with a plain placeholder icon
+
+### Requirement: Service monitor matching
+Each service SHALL be linked to a Kuma monitor by name. By default the monitor name is the service name; `monitor: "<name>"` names a different Kuma monitor; `monitor: false` means the service is not monitored.
+
+#### Scenario: Default monitor
+- **WHEN** a service named `Sonarr` has no `monitor` key
+- **THEN** its status comes from the Kuma monitor named `Sonarr`
+
+#### Scenario: Explicit monitor
+- **WHEN** a service has `monitor: "Sonarr (web)"`
+- **THEN** its status comes from the Kuma monitor named `Sonarr (web)`
+
+#### Scenario: Not monitored
+- **WHEN** a service has `monitor: false`
+- **THEN** it is shown as a link with no status
+
+### Requirement: Machines
+The optional `hosts:` list SHALL describe the physical machines. Each has a required `name`, an optional `glances` http(s) base URL, `disk` mount point (default `/`), `interface` (default: the busiest), `link_mbit` (positive, default 1000) and `monitor` (default: the machine name; `false` for none).
+
+#### Scenario: Minimal machine
+- **WHEN** a host has only `name: NUC`
+- **THEN** it is shown on the system map with its status from the Kuma monitor `NUC` and no metrics
+
+#### Scenario: Invalid machine
+- **WHEN** a host has `glances: nas.lan:61208` or `link_mbit: 0`
+- **THEN** loading fails with an error naming the host
+
+### Requirement: Internet monitor
+The optional `internet:` block SHALL name a Kuma `monitor` (required), a `label` (default `INTERNET`) and `warn_ms` (positive, default 100), the latency above which the connection reads as slow.
+
+#### Scenario: Defaults
+- **WHEN** the block is `internet: { monitor: "Cloudflare 1.1.1.1" }`
+- **THEN** the label is `INTERNET` and the slow threshold is 100 ms
+
+#### Scenario: Missing monitor
+- **WHEN** the `internet:` block has no `monitor`
+- **THEN** loading fails with an error asking for the Kuma monitor name
+
+### Requirement: Dashboard title
+The optional `title` SHALL set the page title, defaulting to `HOME // STATUS`.
+
+#### Scenario: No title
+- **WHEN** the file has no `title`
+- **THEN** the page and browser tab are titled `HOME // STATUS`

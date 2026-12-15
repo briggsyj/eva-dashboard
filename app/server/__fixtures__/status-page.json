@@ -1,0 +1,43 @@
+{
+ "config": {
+  "slug": "home",
+  "title": "Home",
+  "published": true
+ },
+ "incident": {
+  "id": 1,
+  "title": "ISP outage",
+  "content": "Fibre down in the street; ETA 18:00.",
+  "style": "warning",
+  "createdDate": "2026-12-11 03:00:00",
+  "pin": true
+ },
+ "publicGroupList": [
+  {
+   "id": 1,
+   "name": "Life",
+   "weight": 1,
+   "monitorList": [
+    {
+     "id": 1,
+     "name": "Frigate",
+     "sendUrl": 0,
+     "type": "http"
+    },
+    {
+     "id": 3,
+     "name": "Mealie",
+     "sendUrl": 0,
+     "type": "http"
+    },
+    {
+     "id": 5,
+     "name": "Immich",
+     "sendUrl": 0,
+     "type": "http"
+    }
+   ]
+  }
+ ],
+ "maintenanceList": []
+}

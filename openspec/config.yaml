@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  Self-hosted home dashboard, reached only over the LAN and Tailscale: no auth, rate limiting or hardening.
+  Two jobs: quicklinks to services for non-technical household users (first priority), and status.
+  Status comes only from Uptime Kuma's public status-page endpoints; never its Socket.io API, never changes to Kuma.
+  Machine metrics come from the Glances REST API (v4); the Synology DS420+ runs Glances in Container Manager.
+  services.yaml is read once at container start; changes need a restart, not a rebuild.
+  Stack is React Router v7 framework mode (SSR); not Next.js, not a separate API server.
+  UI uses EVA-UI components copied into app/components/evangelion (original theme); avoid ones needing @ui-sdk/react.
+  Kuma's maintenance state is shown as up; there is no maintenance UI.
+
+rules:
+  proposal:
+    - Before writing the proposal, ask the user up to 5 targeted questions about ambiguous behaviour, edge cases and acceptance criteria, one round, and wait for the answers
+    - Record each question and its answer in the proposal; anything left unanswered goes under Open Questions in design.md
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
