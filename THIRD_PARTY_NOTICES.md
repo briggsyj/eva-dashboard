@@ -34,6 +34,14 @@ SOFTWARE.
 
 Service icons come from the [`simple-icons`](https://simpleicons.org) package, released under [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md). The logos are trademarks of their owners. Showing them does not imply endorsement.
 
+## Material Design Icons
+
+Icons named `mdi-…` come from the [`@mdi/js`](https://pictogrammers.com/library/mdi/) package by Pictogrammers, released under the [Apache License 2.0](https://github.com/Templarian/MaterialDesign-JS/blob/master/LICENSE).
+
+## selfh.st icons and Dashboard Icons
+
+Icons named `sh-…` and `hl-…` are not included in this repository or its image. The dashboard downloads the ones named in `services.yaml` at run time, from [selfh.st icons](https://github.com/selfhst/icons) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), by selfh.st) and [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) ([Apache License 2.0](https://github.com/homarr-labs/dashboard-icons/blob/main/LICENSE), by Homarr Labs), and shows them in one colour. The logos are trademarks of their owners. Showing them does not imply endorsement.
+
 ## Fonts
 
 The page loads Archivo, Barlow Condensed, Courier Prime, Geist, Geist Mono, League Gothic, Newsreader, Share Tech Mono and Shippori Mincho B1 from Google Fonts at runtime. They are licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). No font files are included in this repository.

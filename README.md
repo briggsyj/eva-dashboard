@@ -158,11 +158,21 @@ hosts:                                # optional: the physical machines
 
 services:
   - { name: Immich, icon: immich, description: Photos and videos, group: Life, url: "http://192.168.1.10:2283" }
-  - { name: Mealie, icon: mealie, description: Recipes, group: Life, url: "http://192.168.1.10:9925", monitor: "Mealie (web)" }
+  - { name: Mealie, icon: sh-mealie, description: Recipes, group: Life, url: "http://192.168.1.10:9925", monitor: "Mealie (web)" }
   - { name: Uptime Kuma, icon: uptimekuma, description: Monitoring, group: Infra, url: "http://192.168.1.10:3001", monitor: false }
 ```
 
-- **Services** need `name`, `icon` (a [Simple Icons](https://simpleicons.org) slug), `description`, `group` and an `http(s)` `url`. Groups appear in the order they first appear.
+- **Services** need `name`, `icon`, `description`, `group` and an `http(s)` `url`. Groups appear in the order they first appear.
+- **Icons** pick a set by prefix, as in Dashy. All are drawn in the theme's one colour.
+
+  | `icon:` | Set | Best for |
+  | --- | --- | --- |
+  | `immich` or `si-immich` | [Simple Icons](https://simpleicons.org) | brand logos |
+  | `sh-prowlarr` | [selfh.st icons](https://selfh.st/icons/) | self-hosted apps (recommended: their monochrome versions suit the one-colour look) |
+  | `hl-prowlarr` | [Dashboard Icons](https://dashboardicons.com) | self-hosted apps not in selfh.st (full-colour logos can look like plain discs) |
+  | `mdi-puzzle` | [Material Design Icons](https://pictogrammers.com/library/mdi/) | generic symbols |
+
+  `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached (in `ICON_CACHE_DIR`), so phones and laptops never fetch them from the internet. The dashboard host needs internet access for the first download; an unknown name is logged and shown as a placeholder.
 - **Status lights** come from the Kuma monitor with the same name as the service. Use `monitor: "Other name"` if the Kuma monitor is named differently, or `monitor: false` for a link with no light. Names must match exactly.
 - **Machines** take `glances`, `disk` (mount point, default `/`), `interface` (default: the busiest), `link_mbit` (default 1000) and `monitor` (the Kuma monitor that says whether the machine is reachable; default: its name).
 - Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
@@ -258,6 +268,7 @@ Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) befo
 | `POLL_SYSTEM_MS` | `10000` | How often open pages refresh machine metrics |
 | `POLL_PAGE_MS` | `300000` | How often the server re-reads the status page's monitor list |
 | `SYSTEM_SAMPLE_MS` | `10000` | CPU history sample interval |
+| `ICON_CACHE_DIR` | OS temp dir + `/eva-dashboard-icons` | Where downloaded `sh-`/`hl-` icons are kept; mount a volume here to keep them when the container is re-created |
 
 ## 🔒 Security
 
@@ -274,5 +285,5 @@ Issues and pull requests are welcome. Behaviour changes go through [OpenSpec](op
 ---
 
 <div align="center">
-<sub>UI components from <a href="https://ff.bio">EVA-UI</a> (MIT) · icons from <a href="https://simpleicons.org">Simple Icons</a> (CC0) · GPL-3.0 · LAN and Tailscale only, no login by design</sub>
+<sub>UI components from <a href="https://ff.bio">EVA-UI</a> (MIT) · icons from <a href="https://simpleicons.org">Simple Icons</a> (CC0), <a href="https://selfh.st/icons/">selfh.st</a> (CC BY 4.0), <a href="https://dashboardicons.com">Dashboard Icons</a> (Apache-2.0) and <a href="https://pictogrammers.com/library/mdi/">Material Design Icons</a> (Apache-2.0) · GPL-3.0 · LAN and Tailscale only, no login by design</sub>
 </div>
