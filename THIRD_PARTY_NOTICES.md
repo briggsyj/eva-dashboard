@@ -2,9 +2,9 @@
 
 eva-dashboard is licensed under the GNU General Public License v3.0 or later (see [LICENSE](LICENSE)). It includes or uses the following third-party work, which keeps its own license.
 
-## EVA-UI
+## Evangelion UI (EVA-UI)
 
-Components and stylesheets in `app/components/evangelion/` are copied, with changes, from [EVA-UI](https://ff.bio).
+Components and stylesheets in `app/components/evangelion/` are copied, with changes, from [Evangelion UI](https://www.ff.bio/ui/evangelion) by Soham Waychal.
 
 ```
 MIT License
