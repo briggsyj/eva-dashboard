@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseGlances } from "./glances-parse";
 
 const quicklook = { cpu: 20.7, mem: 55.1, swap: 0, load: 3 };
-const fs = [{ mnt_point: "/", percent: 31.2 }, { mnt_point: "/volume1", percent: 78 }];
+const fs = [{ mnt_point: "/", percent: 31.2 }, { mnt_point: "/mnt/data", percent: 78 }];
 const iface = (name: string, rxBytes: number, txBytes: number) => ({ interface_name: name, bytes_recv_rate_per_sec: rxBytes, bytes_sent_rate_per_sec: txBytes });
 const mbit = (m: number) => (m * 1e6) / 8;
 const network = [iface("lo", mbit(900), mbit(900)), iface("docker0", mbit(5), mbit(5)), iface("eth0", mbit(250), mbit(40))];
@@ -14,13 +14,13 @@ describe("host-metrics: Readings", () => {
   });
 
   it("Disk mount not found: disk missing, the rest still reported", () => {
-    const r = parseGlances(quicklook, [{ mnt_point: "/", percent: 31.2 }], network, { ...opts, disk: "/volume1" });
+    const r = parseGlances(quicklook, [{ mnt_point: "/", percent: 31.2 }], network, { ...opts, disk: "/mnt/data" });
     expect(r.disk).toBeNull();
     expect(r).toMatchObject({ cpu: 20.7, mem: 55.1, rxMbit: 250 });
   });
 
   it("reads the configured disk", () => {
-    expect(parseGlances(quicklook, fs, network, { ...opts, disk: "/volume1" }).disk).toBe(78);
+    expect(parseGlances(quicklook, fs, network, { ...opts, disk: "/mnt/data" }).disk).toBe(78);
   });
 
   it("treats missing or malformed answers as missing values, not errors", () => {

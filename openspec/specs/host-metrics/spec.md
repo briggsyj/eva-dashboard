@@ -17,7 +17,7 @@ For each machine with a `glances` URL, the server SHALL read Glances REST API ve
 For each machine the server SHALL report CPU percent and memory percent, the used percent of the configured disk mount point, and receive and send rates in megabits per second. Any value Glances does not supply SHALL be reported as missing, not as an error.
 
 #### Scenario: Disk mount not found
-- **WHEN** the machine's `disk` is `/volume1` but Glances lists no such mount point
+- **WHEN** the machine's `disk` is `/mnt/data` but Glances lists no such mount point
 - **THEN** disk usage is reported as missing while CPU, memory and network are still reported
 
 ### Requirement: Network interface choice
@@ -33,13 +33,6 @@ The server SHALL report network load as the larger of the receive and send rates
 #### Scenario: Gigabit link
 - **WHEN** `link_mbit` is 1000 and the machine receives at 250 Mbit/s and sends at 40 Mbit/s
 - **THEN** network load is 25%
-
-### Requirement: Per-machine failure
-When a machine's Glances cannot be read, that machine SHALL be reported with no metrics and the error, and the other machines SHALL be unaffected. Each request SHALL time out after 4 seconds.
-
-#### Scenario: NAS Glances down
-- **WHEN** the NAS's Glances refuses connections and the NUC's answers
-- **THEN** the NUC has readings and the NAS has no metrics and an error
 
 ### Requirement: Glances load is bounded
 Readings SHALL be cached per machine for the shorter of 5 seconds and half the sample interval, so many open dashboards cost one set of Glances requests.
@@ -65,3 +58,10 @@ From server start, the server SHALL record each machine's CPU percent every `SYS
 #### Scenario: Request
 - **WHEN** the page requests `/api/system`
 - **THEN** it receives HTTP 200 with the readings, the history rows and the sample interval in milliseconds
+
+### Requirement: Per-machine Glances failure
+When a machine's Glances cannot be read, that machine SHALL be reported with no metrics and the error, and the other machines SHALL be unaffected. Each request SHALL time out after 4 seconds.
+
+#### Scenario: One machine's Glances down
+- **WHEN** the Glances of `storage` refuses connections and that of `server-1` answers
+- **THEN** `server-1` has readings and `storage` has no metrics and an error

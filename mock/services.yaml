@@ -1,4 +1,4 @@
-# Config for local development against the mock (npm run mock:kuma, then npm run dev:mock). Not for the NUC.
+# Config for local development against the mock (npm run mock:kuma, then npm run dev:mock). Not for a real server.
 title: HOME // STATUS
 
 # Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
@@ -9,10 +9,14 @@ internet:
 
 # Machines. monitor = a Kuma ping/TCP monitor for reachability (default: the name).
 # glances = that machine's Glances REST address (run `glances -w`); from Docker use the host's LAN address.
-# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000).
+# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
+#   group (hosts with the same group are drawn as one cluster on the map).
+# Four hosts: a two-node cluster, a storage box, and a machine with no Glances (status only).
 hosts:
-  - { name: NUC, glances: "http://127.0.0.1:61208" }
-  - { name: NAS, glances: "http://127.0.0.1:61209", disk: /mnt/tank }
+  - { name: pve-1, glances: "http://127.0.0.1:61208", group: proxmox }
+  - { name: pve-2, glances: "http://127.0.0.1:61209", group: proxmox }
+  - { name: storage, glances: "http://127.0.0.1:61210", disk: /mnt/data }
+  - { name: pi }
 
 services:
   # name, icon, description, group and url are required.

@@ -1,4 +1,4 @@
-# eva-dashboard on the NUC. Put this file, .env (from .env.example) and services.yaml in one folder, then:
+# eva-dashboard on any machine with Docker. Put this file, .env (from .env.example) and services.yaml in one folder, then:
 #   docker compose up -d                        start (and start again after a reboot)
 #   docker compose restart                      apply an edit to services.yaml
 #   docker compose pull && docker compose up -d update to the latest release
@@ -6,7 +6,7 @@
 services:
   dashboard:
     image: ghcr.io/briggsyj/eva-dashboard:${EVA_TAG:-latest}
-    # build: .        # uncomment to build on the NUC instead of pulling from GHCR
+    # build: .        # uncomment to build locally instead of pulling from GHCR
     container_name: eva-dashboard
     restart: unless-stopped
     ports:

@@ -13,6 +13,8 @@ const cfg = parse(readFileSync(process.env.CONFIG_PATH ?? "./mock/services.yaml"
 const svc = cfg.services.filter((s) => s.monitor !== false);
 const monitors = svc.map((s, i) => ({ id: i + 1, name: s.name, group: s.group }));
 for (const h of cfg.hosts ?? []) if (h.monitor !== false) monitors.push({ id: monitors.length + 1, name: h.monitor ?? h.name, group: "MACHINES", host: true });
+const hostMonitors = monitors.filter((m) => m.host);
+const lastHost = hostMonitors.at(-1)?.name; // the "incident" scenario loses this machine
 if (cfg.internet) monitors.push({ id: monitors.length + 1, name: cfg.internet.monitor, group: "NETWORK", net: true });
 
 const rng = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -27,6 +29,7 @@ function beatsFor(m) {
   const tail = (statuses, patch) => statuses.forEach((s, k) => Object.assign(list[100 - statuses.length + k], { status: s, ...patch(s) }));
   if (scenario === "incident") {
     if (m.name === "Immich") tail([1, 1, 0, 0, 0, 0, 0, 0, 0, 0], (s) => (s === 0 ? { ping: null, msg: "connect ECONNREFUSED 10.0.0.12:2283" } : {}));
+    if (m.name === lastHost) tail([1, 1, 1, 0, 0, 0, 0, 0], (s) => (s === 0 ? { ping: null, msg: "No heartbeat in the time window" } : {}));
     if (m.name === "Mealie") tail([1, 1, 1, 2, 2, 1, 2, 2], (s) => (s === 2 ? { ping: 1840, msg: "timeout of 48000ms exceeded (retrying)" } : {}));
   }
   return list.map((b, i) => ({ ...b, time: utc(now - (99 - i) * 60_000) }));
@@ -66,12 +69,18 @@ const server = http.createServer((req, res) => {
 });
 // ---- mock Glances (API v4) for each host that names a local address ----
 const wave = (base, amp, period) => Math.max(1, Math.min(99, base + amp * Math.sin(Date.now() / period)));
-const PROFILE = { NUC: { cpu: [22, 12], mem: [58, 3], disk: 47, rx: 9e6, tx: 2e6 }, NAS: { cpu: [9, 5], mem: [41, 2], disk: 78, rx: 31e6, tx: 6e6 } };
+// stable, distinct load for any host name: a hash of the name seeds the levels
+const profile = (name) => {
+  let h = 2166136261;
+  for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const r = rng(h);
+  return { cpu: [8 + r() * 30, 4 + r() * 10], mem: [30 + r() * 40, 1 + r() * 3], disk: Math.round(30 + r() * 60), rx: (2 + r() * 40) * 1e6, tx: (1 + r() * 8) * 1e6 };
+};
 for (const h of cfg.hosts ?? []) {
   if (!h.glances) continue;
   const u = new URL(h.glances);
   if (!["127.0.0.1", "localhost"].includes(u.hostname)) continue;
-  const pr = PROFILE[h.name] ?? PROFILE.NUC;
+  const pr = profile(h.name);
   http.createServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     const send = (b) => (res.writeHead(200, { "content-type": "application/json" }), res.end(JSON.stringify(b)));

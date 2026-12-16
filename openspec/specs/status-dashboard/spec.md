@@ -122,13 +122,6 @@ With an internet monitor, the page SHALL show its latest ping, the slow limit an
 - **WHEN** `warn_ms` is 100 and the latest ping is 140 ms
 - **THEN** the panel reads SLOW · OVER 100 MS and the waveform shows its alert colour
 
-### Requirement: Machine map
-The page SHALL show a map with the home network and one node per machine, each coloured by its Kuma monitor's state and showing CPU percent when known, with a verdict of ALL REACHABLE or the names of lost machines.
-
-#### Scenario: NAS lost
-- **WHEN** the NAS monitor is down
-- **THEN** the NAS node shows failed and the map verdict reads NAS LOST
-
 ### Requirement: Machine load panels
 The page SHALL chart CPU percent per machine over the recorded history with a 90% limit, show free disk space per machine against a 15% minimum, and show RAM use and network receive and send rates per machine.
 
@@ -164,3 +157,14 @@ When Kuma is unreachable or the dashboard's own status request fails, the page S
 #### Scenario: Health check
 - **WHEN** a container health check requests `/healthz`
 - **THEN** it receives HTTP 200 and `ok`
+
+### Requirement: Machine map and clusters
+The page SHALL show a map with the home network and one node per machine, each coloured by its Kuma monitor's state and showing CPU percent when known, with a verdict of ALL REACHABLE or the names of lost machines. Machines with a `group` SHALL be drawn together as a cluster labelled with the group, linked to the home network through the group's first machine; machines without a group SHALL link to the home network directly.
+
+#### Scenario: Machine lost
+- **WHEN** the monitor of the machine `storage` is down
+- **THEN** the `storage` node shows failed and the map verdict reads STORAGE LOST
+
+#### Scenario: Cluster
+- **WHEN** `pve-1`, `pve-2` and `pve-3` have `group: proxmox` and `storage` has none
+- **THEN** the map shows a frame labelled PROXMOX holding the three, HOME-NET links to `pve-1` and to `storage`, and `pve-1` links to `pve-2` and `pve-3`
