@@ -27,14 +27,13 @@ export function BeatStrip({ m }: { m: MonitorView }) {
 }
 
 /**
- * One affected service as the show's activity-limit timer: the 7-segment
+ * One down or pending service as the show's activity-limit timer: the 7-segment
  * counts up how long it has been down (red chassis) or degraded (yellow,
  * "external power"), beside the error Kuma reported and its recent checks.
  */
 export function Outage({ m }: { m: MonitorView }) {
   const now = useNow();
   const down = m.status === 0;
-  const standby = m.status === 3;
   const secs = now != null && m.since ? Math.max(0, Math.floor((now - Date.parse(m.since)) / 1000)) : null;
   const over = secs != null && secs >= 10 * 3600;
   const h = secs == null ? "-" : over ? "9" : String(Math.floor(secs / 3600));
@@ -42,13 +41,13 @@ export function Outage({ m }: { m: MonitorView }) {
   const ss = secs == null ? "--" : over ? "59" : pad(secs % 60);
   const since = now != null && m.since ? new Date(m.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   return (
-    <article className="eu-countdown-chassis outage" data-power={down ? "internal" : "external"} data-standby={standby ? "" : undefined} aria-label={`${m.name} ${down ? "down" : standby ? "on standby" : "pending"}`}>
+    <article className="eu-countdown-chassis outage" data-power={down ? "internal" : "external"} aria-label={`${m.name} ${down ? "down" : "pending"}`}>
       <div className="eu-cd-beam-top" />
       <div className="outage-grid">
         <div className="eu-cd-left">
           <div className="eu-cd-head">
-            <span className="eu-cd-jp">{down ? "障害継続" : standby ? "待機継続" : "保留継続"}</span>
-            <span className="eu-cd-en">{down ? "DOWN FOR" : standby ? "STANDBY FOR" : "PENDING FOR"}{over ? " 10H+" : ""}</span>
+            <span className="eu-cd-jp">{down ? "障害継続" : "保留継続"}</span>
+            <span className="eu-cd-en">{down ? "DOWN FOR" : "PENDING FOR"}{over ? " 10H+" : ""}</span>
           </div>
           <EvaCountdownDigits mins={h} secs={mm} centis={ss} className="eu-cd-svg" />
           <div className="outage-units"><span>H</span><span>MIN</span><span>SEC</span></div>
@@ -56,7 +55,7 @@ export function Outage({ m }: { m: MonitorView }) {
         <div className="outage-info">
           <div className="eu-cd-mid-plate">
             <strong>{m.name.toUpperCase()}</strong>
-            <small>{down ? "NOT RESPONDING" : standby ? (m.lastBeat === 0 ? "PAUSED · LAST CHECK DOWN" : "MAINTENANCE OR PAUSED") : "RETRYING"}{since ? ` · SINCE ${since}` : ""}</small>
+            <small>{down ? "NOT RESPONDING" : "RETRYING"}{since ? ` · SINCE ${since}` : ""}</small>
           </div>
           <p className="outage-msg">{m.message || "No message from Kuma"}</p>
           <BeatStrip m={m} />

@@ -278,9 +278,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </section>
 
-        {!stale && affected.length > 0 && (
+        {/* timers are for unexpected trouble only: standby can last weeks and shows on its tile instead */}
+        {!stale && troubled.length > 0 && (
           <section className="readouts" aria-label="Affected services">
-            {affected.map((m) => <Outage key={m.id} m={m} />)}
+            {troubled.map((m) => <Outage key={m.id} m={m} />)}
           </section>
         )}
 
