@@ -6,4 +6,7 @@ export default [
   route("api/system", "routes/api.system.ts"),
   route("healthz", "routes/healthz.ts"),
   route("icons/:set/:name", "routes/icons.ts"),
+  route("favicon.svg", "routes/favicon.ts"),
+  route("favicon.ico", "routes/favicon-ico.ts"),
+  route("apple-touch-icon.png", "routes/apple-touch-icon.ts"),
 ] satisfies RouteConfig;

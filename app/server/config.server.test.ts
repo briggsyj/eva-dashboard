@@ -191,6 +191,15 @@ describe("Site name", () => {
   it("Set", () => expect(load({ site: "THE LAB", network: "INTERNET", services: [svc()] })).toMatchObject({ site: "THE LAB", network: "INTERNET" }));
 });
 
+describe("Site favicon", () => {
+  it("Default", () => expect(load({ services: [svc()] }).favicon).toBeNull());
+  it("Custom icon", () => expect(load({ favicon: "https://example.lan/duck.svg", services: [svc()] }).favicon).toBe("https://example.lan/duck.svg"));
+  it("Data URL", () => expect(load({ favicon: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", services: [svc()] }).favicon).toMatch(/^data:image/));
+  it.each(["duck.svg", "ftp://x/duck.svg", "data:text/html,<b>"])("Invalid value: %s", (favicon) => {
+    expect(problems({ favicon, services: [svc()] })).toContain("favicon must be an http(s) or data:image URL");
+  });
+});
+
 describe("Network label", () => {
   it("Default", () => expect(load({ services: [svc()] }).network).toBe("HOME-NET"));
   it("Set", () => expect(load({ network: "GATEWAY", services: [svc()] }).network).toBe("GATEWAY"));

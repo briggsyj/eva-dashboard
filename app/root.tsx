@@ -1,4 +1,5 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
+import { getConfig } from "~/server/config.server";
 import type { Route } from "./+types/root";
 import "./fonts.css";
 import "./app.css";
@@ -12,12 +13,24 @@ export const links: Route.LinksFunction = () => [
   },
 ];
 
+/** The icon set by `favicon:` in services.yaml, or null for the built-in one. */
+export function loader() {
+  try {
+    return { favicon: getConfig().favicon };
+  } catch {
+    return { favicon: null }; // the home route reports the broken config
+  }
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  const favicon = useRouteLoaderData<typeof loader>("root")?.favicon ?? null;
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href={favicon ?? "/favicon.svg"} />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <Meta />
         <Links />
       </head>

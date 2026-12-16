@@ -33,6 +33,8 @@ export interface DashboardConfig {
   network: string;
   /** name on the hero nameplate, default the title */
   site: string;
+  /** browser-tab and home-screen icon: an http(s) or data:image URL; null = the built-in icon */
+  favicon: string | null;
   internet: InternetConfig | null;
   services: ServiceView[];
   /** group names in order of first appearance in the YAML */
@@ -97,7 +99,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
     throw new Error("services.yaml must contain a top-level `services:` list");
   }
-  const root = doc as { title?: unknown; site?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const root = doc as { title?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
   const seen = new Set<string>();
 
@@ -190,9 +192,23 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     else internet = { monitor: asText(i.monitor), label: asText(i.label) || "INTERNET", warnMs };
   }
 
+  const favicon = asText(root.favicon) || null;
+  if (favicon && !isFaviconUrl(favicon)) errors.push(`favicon must be an http(s) or data:image URL, got "${favicon.slice(0, 60)}"`);
+
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
   const title = asText(root.title) || "HOME // STATUS";
-  return { title, site: asText(root.site) || title, network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+}
+
+/** favicon: must be an absolute http(s) URL or a data:image/... URL */
+export function isFaviconUrl(v: string): boolean {
+  if (/^data:image\/[a-z0-9.+-]+[;,]/i.test(v)) return true;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 let cached: DashboardConfig | null = null;
