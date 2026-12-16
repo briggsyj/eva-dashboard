@@ -31,6 +31,7 @@ services:
   #   hl-prowlarr           Dashboard Icons (dashboardicons.com): self-hosted apps
   #   sh-prowlarr           selfh.st icons (selfh.st/icons): self-hosted apps
   #   mdi-puzzle            Material Design Icons (pictogrammers.com/library/mdi): generic symbols
+  # url opens the service; copy: "text" instead makes the tile copy that text (e.g. a game server address).
   # monitor is optional: the Uptime Kuma monitor name to show status for.
   #   omitted -> uses `name`;  monitor: false -> no status lamp
   - { name: Immich,         icon: immich,         description: Photos and videos,      group: Life, url: "http://home.lan:2283" }

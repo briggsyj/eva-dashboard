@@ -97,7 +97,7 @@ Every option is listed in the [configuration reference](docs/configuration.md).
 
 ### Services and icons
 
-Each service needs a `name`, `icon`, `description`, `group` and `url`. `icon` picks an icon set by its prefix:
+Each service needs a `name`, `icon`, `description`, `group`, and either a `url` to open or `copy`: text the tile copies to the clipboard instead, such as a game server's address (`copy: "192.168.1.50:16261"`). `icon` picks an icon set by its prefix:
 
 | `icon:` | Set | Best for |
 | --- | --- | --- |
