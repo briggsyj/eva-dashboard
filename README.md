@@ -38,8 +38,8 @@
 flowchart LR
   B["Browser<br/>(any device on the LAN / Tailscale)"] -->|":8088"| D["eva-dashboard<br/>container on any Docker host"]
   D -->|"public status page<br/>/api/status-page/&lt;slug&gt;"| K["Uptime Kuma"]
-  D -->|"REST API v4 :61208"| G1["Glances on machine 1"]
-  D -->|"REST API v4 :61208"| G2["Glances on machine 2"]
+  D -->|"REST API v4/v5 :61208"| G1["Glances on machine 1"]
+  D -->|"REST API v4/v5 :61208"| G2["Glances on machine 2"]
   D -.->|"…one per machine"| GN["Glances on machine N"]
   Y[("services.yaml<br/>(read-only mount)")] --> D
   GH["GitHub Release → CI"] -->|"push :latest"| R[("ghcr.io")]
@@ -107,7 +107,7 @@ No rebuild or pull is needed. If the file has a mistake, the page shows an error
 
 ## 📈 Glances
 
-The dashboard reads Glances' REST API (v4) on port 61208. Run it on each machine you want metrics for and use each machine's **LAN address** in `services.yaml`, including the machine that runs the dashboard: inside the container, `127.0.0.1` is the container itself. Machines without Glances still appear on the map with their Kuma status.
+The dashboard reads Glances' REST API on port 61208, version 5 or 4: it finds out which each machine serves by itself. Run it on each machine you want metrics for and use each machine's **LAN address** in `services.yaml`, including the machine that runs the dashboard: inside the container, `127.0.0.1` is the container itself. Machines without Glances still appear on the map with their Kuma status.
 
 <details>
 <summary><b>Glances on a Linux machine with Docker</b></summary>
@@ -139,7 +139,7 @@ Most NAS systems can run the same compose in their container app (Synology Conta
       - /path/to/data:/path/to/data:ro    # e.g. /volume1 on Synology, /mnt/tank on TrueNAS
 ```
 
-Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/4/quicklook` should return JSON.
+Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/5/quicklook` (Glances 5) or `/api/4/quicklook` (Glances 4) should return JSON. Glances' `--password` login is not supported, so run it without one on your LAN.
 
 </details>
 

@@ -1,6 +1,6 @@
 import type { HostReading } from "~/lib/types";
 import type { HostConfig } from "./config.server";
-import { parseGlances } from "./glances-parse";
+import { GLANCES_APIS, type GlancesApi, parseGlances } from "./glances-parse";
 
 const SAMPLE_MS = Number(process.env.SYSTEM_SAMPLE_MS ?? 10_000);
 const MAX_POINTS = 60;
@@ -8,17 +8,44 @@ const TTL = Math.min(5_000, SAMPLE_MS / 2);
 const TIMEOUT = 4_000;
 const cache = new Map<string, { at: number; value: Promise<HostReading> }>();
 
-async function get(base: string, path: string): Promise<unknown> {
-  const res = await fetch(`${base}/api/4/${path}`, { signal: AbortSignal.timeout(TIMEOUT), headers: { accept: "application/json" } });
+/** The API version each Glances address answered last; forgotten when that version stops answering. */
+const apis = new Map<string, GlancesApi>();
+
+class NotFound extends Error {}
+
+async function get(base: string, api: GlancesApi, path: string): Promise<unknown> {
+  const res = await fetch(`${base}/api/${api}/${path}`, { signal: AbortSignal.timeout(TIMEOUT), headers: { accept: "application/json" } });
+  if (res.status === 404) throw new NotFound(`${path} answered HTTP 404 on /api/${api}`);
   if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
   return res.json();
+}
+
+const fetchAll = (base: string, api: GlancesApi) => Promise.all([get(base, api, "quicklook"), get(base, api, "fs"), get(base, api, "network")]);
+
+/** Reads with the version that answered last; on a 404, tries each version, newest first, and keeps the first that answers. */
+async function readAny(base: string): Promise<{ api: GlancesApi; answers: unknown[] }> {
+  const known = apis.get(base);
+  const order = known ? [known, ...GLANCES_APIS.filter((v) => v !== known)] : [...GLANCES_APIS];
+  let last: unknown;
+  for (const api of order) {
+    try {
+      const answers = await fetchAll(base, api);
+      apis.set(base, api);
+      return { api, answers };
+    } catch (e) {
+      if (!(e instanceof NotFound)) throw e;
+      apis.delete(base);
+      last = e;
+    }
+  }
+  throw new Error(`no Glances API v${GLANCES_APIS.join(" or v")} here (${last instanceof Error ? last.message : String(last)})`);
 }
 
 async function read(h: HostConfig): Promise<HostReading> {
   if (!h.glances) return { name: h.name, metrics: null };
   try {
-    const [q, fs, net] = await Promise.all([get(h.glances, "quicklook"), get(h.glances, "fs"), get(h.glances, "network")]);
-    return { name: h.name, metrics: parseGlances(q, fs, net, h) };
+    const { api, answers: [q, fs, net] } = await readAny(h.glances);
+    return { name: h.name, metrics: parseGlances(q, fs, net, { ...h, api }) };
   } catch (e) {
     const msg = e instanceof Error ? (e.cause instanceof Error ? `${e.message}: ${e.cause.message}` : e.message) : String(e);
     console.warn(`[glances] ${h.name}: ${msg}`);
