@@ -141,6 +141,8 @@ Machines with the same `group` are drawn as one cluster, which suits a Proxmox o
 
 Open `http://<your-server>:8088/` on any device on your network. It is meant to be left open: status and metrics refresh by themselves.
 
+**Status** follows Kuma. A banner shows the worst state across all monitors: ALERT (a monitor is down), PENDING (Kuma is retrying one), STANDBY (one is in Kuma maintenance, or has sent no heartbeat for 10 minutes, which is how a paused monitor looks), or ALL NOMINAL. Pause a monitor or schedule maintenance in Kuma for expected outages; they show as STANDBY and the page stays calm.
+
 **After editing `services.yaml`**, restart the container. No rebuild or pull is needed:
 
 ```bash

@@ -23,7 +23,7 @@ async function refresh(): Promise<StatusPayload> {
     if (!page || Date.now() - page.at > PAGE_TTL) {
       page = { at: Date.now(), data: parsePage(await getJson(`/api/status-page/${encodeURIComponent(SLUG)}`)) };
     }
-    const monitors = parseHeartbeats(await getJson(`/api/status-page/heartbeat/${encodeURIComponent(SLUG)}`), page.data.monitors);
+    const monitors = parseHeartbeats(await getJson(`/api/status-page/heartbeat/${encodeURIComponent(SLUG)}`), page.data.monitors, Date.now());
     last = { ok: true, lastOkAt: new Date().toISOString(), incident: page.data.incident, monitors };
   } catch (e) {
     const msg = e instanceof Error ? (e.cause instanceof Error ? `${e.message}: ${e.cause.message}` : e.message) : String(e);

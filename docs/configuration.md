@@ -30,6 +30,7 @@ The file is read once when the container starts. After an edit, run `docker comp
 | --- | --- | --- |
 | `title` | no | Page title, e.g. `HOME // STATUS` |
 | `internet` | no | `monitor` (a Kuma ping monitor on the status page), `label` and `warn_ms`; drives the latency panel |
+| `site` | no | Name on the hero nameplate (default: the `title`) |
 | `network` | no | Label of the map's centre node (default `HOME-NET`) |
 | `hosts` | no | Machines shown on the map, see below |
 | `services` | yes | Quicklinks, see below |

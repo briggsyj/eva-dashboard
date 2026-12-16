@@ -30,9 +30,13 @@ function beatsFor(m) {
   if (scenario === "incident") {
     if (m.name === "Immich") tail([1, 1, 0, 0, 0, 0, 0, 0, 0, 0], (s) => (s === 0 ? { ping: null, msg: "connect ECONNREFUSED 10.0.0.12:2283" } : {}));
     if (m.name === lastHost) tail([1, 1, 1, 0, 0, 0, 0, 0], (s) => (s === 0 ? { ping: null, msg: "No heartbeat in the time window" } : {}));
+    if (m.name === "Paperless-ngx") tail([1, 1, 3, 3, 3, 3], (s) => (s === 3 ? { msg: "Under maintenance" } : {}));
     if (m.name === "Mealie") tail([1, 1, 1, 2, 2, 1, 2, 2], (s) => (s === 2 ? { ping: 1840, msg: "timeout of 48000ms exceeded (retrying)" } : {}));
   }
-  return list.map((b, i) => ({ ...b, time: utc(now - (99 - i) * 60_000) }));
+  if (scenario === "incident" && m.name === "Nextcloud") tail([1, 0, 0], (s) => (s === 0 ? { ping: null, msg: "container stopped" } : {}));
+  // a paused monitor stops sending heartbeats: Nextcloud's last one is 30 minutes old
+  const quiet = scenario === "incident" && m.name === "Nextcloud" ? 30 * 60_000 : 0;
+  return list.map((b, i) => ({ ...b, time: utc(now - quiet - (99 - i) * 60_000) }));
 }
 
 const server = http.createServer((req, res) => {

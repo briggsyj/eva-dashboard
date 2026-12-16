@@ -1,9 +1,10 @@
 import type { BeatStatus, MonitorView, Overall } from "./types";
 
-/** Any monitor down -> down; else any pending -> degraded. */
+/** Any monitor down -> down; else any pending -> pending; else any on standby -> standby. */
 export function overallOf(statuses: readonly BeatStatus[]): Overall {
   if (statuses.some((s) => s === 0)) return "down";
-  if (statuses.some((s) => s === 2)) return "degraded";
+  if (statuses.some((s) => s === 2)) return "pending";
+  if (statuses.some((s) => s === 3)) return "standby";
   return "nominal";
 }
 

@@ -15,8 +15,11 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 export const BEATS_SHOWN = 48;
 
 function asStatus(v: unknown): BeatStatus {
-  return v === 0 || v === 1 || v === 2 ? v : v === 3 ? 1 : 2; // 3 = maintenance, shown as up
+  return v === 0 || v === 1 || v === 2 || v === 3 ? v : 2; // 3 = maintenance, shown as standby
 }
+
+/** A monitor whose last heartbeat is older than this reads as standby (paused, most likely). */
+export const QUIET_MS = 10 * 60_000;
 
 /** Kuma sends "YYYY-MM-DD HH:mm:ss" in UTC. */
 export function parseKumaTime(t: unknown): string | undefined {
@@ -49,7 +52,8 @@ export function parsePage(raw: unknown): ParsedPage {
   return { incident, monitors };
 }
 
-export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[]): MonitorView[] {
+/** `now` (ms) turns on the silence check; leave it out to read the beats as they are. */
+export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[], now?: number, quietMs = QUIET_MS): MonitorView[] {
   if (!isObj(raw) || !isObj(raw.heartbeatList)) throw new Error("heartbeat response has no heartbeatList");
   const uptime = isObj(raw.uptimeList) ? raw.uptimeList : {};
   return monitors.map((m) => {
@@ -64,17 +68,21 @@ export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[]):
       since = parseKumaTime(beats[i].time);
     }
     const shown = beats.slice(-BEATS_SHOWN);
+    const lastAt = last ? parseKumaTime(last.time) : undefined;
+    // silence means paused: a long gap, or (with the time known) no heartbeat at all
+    const quiet = now != null && (lastAt == null || now - Date.parse(lastAt) > quietMs);
     return {
       id: m.id,
       name: m.name,
       group: m.group,
-      status: last ? asStatus(last.status) : 2,
+      status: quiet ? 3 : last ? asStatus(last.status) : 2,
       ping: last ? num(last.ping) : null,
       uptime24: num(uptime[`${m.id}_24`]),
       beats: shown.map((b) => asStatus(b.status)),
       pings: shown.map((b) => num(b.ping)),
-      message: last ? str(last.msg) : "No heartbeat yet",
-      since,
+      message: quiet ? (lastAt ? `No heartbeat since ${lastAt.slice(11, 16)} UTC (paused?)${last ? ` · last: ${str(last.msg)}` : ""}` : "No heartbeats (paused?)") : last ? str(last.msg) : "No heartbeat yet",
+      since: quiet ? lastAt : since,
+      ...(quiet && last ? { lastBeat: asStatus(last.status) } : {}),
     };
   });
 }

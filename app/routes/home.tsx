@@ -9,7 +9,7 @@ import { Outage } from "~/components/Outage";
 import { EvaStatTile } from "~/components/evangelion/sync/stat-tile";
 import { Icon } from "~/components/Icon";
 import { summarise } from "~/lib/status";
-import type { BeatStatus, MonitorView, NoticeView, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
+import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
 import { getConfig } from "~/server/config.server";
 import { getStatus } from "~/server/kuma.server";
 import { getSystem } from "~/server/glances.server";
@@ -24,6 +24,7 @@ export async function loader() {
     services: cfg.services,
     internet: cfg.internet,
     network: cfg.network,
+    site: cfg.site,
     hosts: cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })),
     system: (await getSystem(cfg.hosts)) as SystemPayload,
     systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
@@ -35,8 +36,17 @@ export async function loader() {
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "HOME // STATUS" }];
 
-const TONE: Record<BeatStatus, EvaStatusTone> = { 0: "alert", 1: "ok", 2: "warn" };
-const WORD: Record<BeatStatus, string> = { 0: "DOWN", 1: "NOMINAL", 2: "DEGRADED" };
+const WORD: Record<BeatStatus, string> = { 0: "DOWN", 1: "NOMINAL", 2: "PENDING", 3: "STANDBY" };
+const TAG: Record<BeatStatus, string> = { 0: "LOST", 1: "UP", 2: "PENDING", 3: "STANDBY" };
+/** a standby monitor whose last check failed is planned downtime: say so without raising the alarm */
+const tagOf = (m: MonitorView) => (m.status === 3 && m.lastBeat === 0 ? "STANDBY·DOWN" : TAG[m.status]);
+/** header plate per overall state; ALL NOMINAL, ALERT and LINK LOST are unchanged */
+const PLATE = {
+  down: { tone: "alert", label: "ALERT", jp: "非常" },
+  pending: { tone: "warn", label: "PENDING", jp: "保留" },
+  standby: { tone: "neutral", label: "STANDBY", jp: "待機" },
+  nominal: { tone: "ok", label: "NOMINAL", jp: "正常" },
+} satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
 const pad = (n: number) => String(n).padStart(2, "0");
 const pct = (v: number | null) => (v == null ? "—" : (v * 100).toFixed(v >= 0.9995 ? 2 : 1));
 const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
@@ -113,7 +123,7 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing" };
+type Item = { key: string; name: string; description: string; url: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
 
 function Quicklink({ it }: { it: Item }) {
   const body = (
@@ -123,7 +133,7 @@ function Quicklink({ it }: { it: Item }) {
         <b>{it.name}</b>
         <small>{it.description}</small>
       </span>
-      {typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{WORD[it.state]}</span>}
+      {typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{it.plannedDown ? "STANDBY · DOWN" : WORD[it.state]}</span>}
       {it.state === "missing" && <span className="ql-tag">NO MONITOR</span>}
       <span className="lamp" data-s={it.state} aria-label={typeof it.state === "number" ? WORD[it.state] : undefined} role={typeof it.state === "number" ? "img" : undefined} />
     </>
@@ -136,7 +146,7 @@ function Quicklink({ it }: { it: Item }) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { title, network, services, groups, internet, hosts, system: systemInitial, systemMs, status: initial, pollMs } = loaderData;
+  const { title, network, site, services, groups, internet, hosts, system: systemInitial, systemMs, status: initial, pollMs } = loaderData;
   const { data: status, failed, nextAt } = usePoll<StatusPayload>("/api/status", initial, pollMs);
   const { data: system } = usePoll<SystemPayload>("/api/system", systemInitial, systemMs);
   const mounted = useMounted();
@@ -150,6 +160,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     return {
       key: s.name, name: s.name, description: s.description, url: s.url, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
+      plannedDown: m?.status === 3 && m.lastBeat === 0,
     } as Item;
   });
   const serviceMonitors = services.flatMap((s) => {
@@ -161,15 +172,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
     .filter((m: MonitorView) => !matched.has(m.name))
-    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status }));
+    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status, plannedDown: m.status === 3 && m.lastBeat === 0 }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
 
   const sum = summarise(status.monitors);
   const down = status.monitors.filter((m) => m.status === 0);
-  const degraded = status.monitors.filter((m) => m.status === 2);
-  const affected = [...down, ...degraded];
-  const tone: EvaStatusTone = sum.overall === "down" ? "alert" : sum.overall === "degraded" ? "warn" : "ok";
+  const pending = status.monitors.filter((m) => m.status === 2);
+  const standby = status.monitors.filter((m) => m.status === 3);
+  // unexpected trouble spreads over the hex field; standby is expected, so it is listed but stays calm
+  const troubled = [...down, ...pending];
+  const affected = [...troubled, ...standby];
+  const plate = PLATE[sum.overall];
 
   useEffect(() => {
     document.title = down.length ? `(${down.length} DOWN) ${title}` : title;
@@ -181,7 +195,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const severed = new Set(all.flatMap((it, i) => (it.state === 0 ? [slotOf(i)] : [])));
   const seated = CONNECTORS_ORDER.filter((id) => !severed.has(id));
 
-  const headline = stale ? "STATUS UNKNOWN" : sum.overall === "down" ? `${down.length} SERVICE${down.length > 1 ? "S" : ""} DOWN` : sum.overall === "degraded" ? "DEGRADED" : "ALL NOMINAL";
+  const headline = stale
+    ? "STATUS UNKNOWN"
+    : sum.overall === "down"
+      ? `${down.length} SERVICE${down.length > 1 ? "S" : ""} DOWN`
+      : sum.overall === "pending"
+        ? `${pending.length} PENDING`
+        : sum.overall === "standby"
+          ? `${standby.length} ON STANDBY`
+          : "ALL NOMINAL";
   const sub = stale
     ? "Kuma offline · last known state"
     : sum.overall === "nominal"
@@ -189,8 +211,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       : `${sum.up} of ${sum.total} monitors responding`;
 
   // the hex field is the fleet: calm when nominal, an incident spreading over it in proportion to what is affected
-  const reach = sum.total ? affected.length / sum.total : 0;
-  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${m.status === 0 ? "LOST" : "SLOW"}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
+  const reach = sum.total ? troubled.length / sum.total : 0;
+  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${tagOf(m)}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
   const pings = serviceMonitors.flatMap(({ m }) => (m.status !== 0 && m.ping != null ? [m.ping] : [])).sort((a, b) => a - b);
   const median = pings.length ? Math.round(pings[Math.floor(pings.length / 2)]) : null;
 
@@ -205,9 +227,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <div className="bar-meta">
             <Clock nextAt={nextAt} />
             <EvaStatusPlate
-              tone={stale ? "warn" : tone}
-              label={stale ? "LINK LOST" : sum.overall === "down" ? "ALERT" : sum.overall === "degraded" ? "WARNING" : "NOMINAL"}
-              labelJp={stale ? "断絶" : sum.overall === "down" ? "非常" : sum.overall === "degraded" ? "警戒" : "正常"}
+              tone={stale ? "warn" : plate.tone}
+              label={stale ? "LINK LOST" : plate.label}
+              labelJp={stale ? "断絶" : plate.jp}
             />
           </div>
         </header>
@@ -232,14 +254,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <section className="hero">
           <div className="hero-field">
             <EvaHexField
-              mode={stale ? "operation" : affected.length ? "spread" : "operation"}
+              mode={stale ? "operation" : troubled.length ? "spread" : "operation"}
               intensity={stale ? 30 : 74}
-              spreadProgress={affected.length ? Math.min(1, 0.22 + reach * 1.6) : undefined}
-              nameplate={`総合監視 · ${network}`}
+              spreadProgress={troubled.length ? Math.min(1, 0.22 + reach * 1.6) : undefined}
+              nameplate={`総合監視 · ${site}`}
               eyebrow={headline}
               title={sub}
               tags={stale ? [] : tags}
-              alarm={stale ? { line: "断絶", word: "NO LINK" } : down.length ? { line: "警報", word: "ALERT" } : degraded.length ? { line: "注意", word: "CAUTION" } : null}
+              alarm={stale ? { line: "断絶", word: "NO LINK" } : down.length ? { line: "警報", word: "ALERT" } : pending.length ? { line: "注意", word: "PENDING" } : standby.length ? { line: "待機", word: "STANDBY" } : null}
               interactive={false}
               ariaLabel={`${headline}. ${sub}.`}
             />

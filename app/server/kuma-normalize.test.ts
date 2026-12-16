@@ -44,10 +44,26 @@ describe("heartbeats (kuma-status: Monitor state)", () => {
     expect(parseHeartbeats(nominal, monitors).every((m) => m.status === 1)).toBe(true);
   });
 
-  it("Maintenance reads as up", () => {
+  it("Maintenance reads as standby", () => {
     const m = byName(parseHeartbeats(edge, edgeMonitors), "Maint");
-    expect(m.status).toBe(1);
-    expect(m.beats).toEqual([1, 1, 1]);
+    expect(m.status).toBe(3);
+    expect(m.beats.at(-1)).toBe(3);
+  });
+
+  it("Silent monitor reads as standby", () => {
+    const raw = incident.heartbeatList["5"];
+    const lastAt = Date.parse(parseKumaTime(raw.at(-1)!.time)!);
+    const quiet = byName(parseHeartbeats(incident, parsePage(page).monitors, lastAt + 11 * 60_000), "Immich");
+    expect(quiet).toMatchObject({ status: 3, since: parseKumaTime(raw.at(-1)!.time) });
+    expect(quiet.message).toMatch(/paused/);
+    expect(quiet.lastBeat).toBe(0); // it was down when it went quiet: planned downtime
+    expect(byName(parseHeartbeats(incident, parsePage(page).monitors, lastAt + 5 * 60_000), "Immich").status).toBe(0);
+  });
+
+  it("No heartbeats at all, with the time known: standby", () => {
+    const m = byName(parseHeartbeats(edge, edgeMonitors, Date.now()), "Fresh");
+    expect(m).toMatchObject({ status: 3, message: "No heartbeats (paused?)", since: undefined });
+    expect(m.lastBeat).toBeUndefined();
   });
 
   it("No heartbeat yet: pending with that message", () => {
@@ -93,8 +109,10 @@ describe("heartbeats (kuma-status: Current streak start)", () => {
     expect(immich.since).toBe(parseKumaTime(raw[raw.length - 8].time));
   });
 
-  it("counts maintenance as part of an up streak", () => {
-    expect(byName(parseHeartbeats(edge, edgeMonitors), "Maint").since).toBe("2026-12-11T03:00:00.000Z");
+  it("starts a maintenance streak at its first maintenance beat", () => {
+    const beats = edge.heartbeatList["1"] as { status: number; time: string }[];
+    const first = beats.findIndex((b, i) => beats.slice(i).every((x) => x.status === 3));
+    expect(byName(parseHeartbeats(edge, edgeMonitors), "Maint").since).toBe(parseKumaTime(beats[first].time));
   });
 
   it("reads Kuma times as UTC", () => {

@@ -7,7 +7,7 @@ import { EvaBarChart } from "~/components/evangelion/bar-chart";
 import { EvaSystemMap, type SystemMapNode, type SystemMapLink, type SystemMapStatus } from "~/components/evangelion/system-map";
 import type { BeatStatus, HostView, MonitorView, SystemPayload } from "~/lib/types";
 
-const mapStatus = (s?: BeatStatus): SystemMapStatus => (s === 0 ? "fail" : s === 2 ? "warn" : s === 1 ? "ok" : "idle");
+const mapStatus = (s?: BeatStatus): SystemMapStatus => (s === 0 ? "fail" : s === 2 ? "warn" : s === 1 ? "ok" : s === 3 ? "offline" : "idle");
 const loadTone = (v: number | null) => (v == null ? "default" : v < 70 ? "ok" : v < 90 ? "warn" : "alert") as "default" | "ok" | "warn" | "alert";
 const SERIES_TONES: AreaTone[] = ["amber", "mint", "blue"];
 const MIN_FREE = 15;
