@@ -480,6 +480,11 @@ const fit = (s: string, width: number, fs: number, k = 0.5) => {
   const max = Math.max(3, Math.floor(width / (fs * k)));
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
+/** shrink a long label (down to 70%) before cutting it, so most names fit whole */
+const fitLabel = (s: string, width: number, fs: number, k = 0.5) => {
+  const size = Math.max(fs * 0.7, Math.min(fs, width / (Math.max(1, s.length) * k)));
+  return { text: fit(s, width, size, k), fs: Math.round(size * 10) / 10 };
+};
 
 /* ---- clock ---------------------------------------------------------------- */
 /** one step of the show's stepped motion, ms */
@@ -895,9 +900,9 @@ export function EvaSystemMap({
                 x={f1(p.x)}
                 y={f1(ly + lift)}
                 textAnchor="middle"
-                style={{ "--fs": p.fs } as CSSProperties}
+                style={{ "--fs": fitLabel(name, p.w - 12, p.fs).fs } as CSSProperties}
               >
-                {fit(name, p.w - 12, p.fs)}
+                {fitLabel(name, p.w - 12, p.fs).text}
               </text>
               {hasValue && (
                 <text

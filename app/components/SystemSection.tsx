@@ -33,7 +33,13 @@ export function SystemSection({
 }) {
   const byName = new Map(monitors.map((m) => [m.name, m]));
   const reading = new Map(system.hosts.map((r) => [r.name, r]));
-  const hostStatus = (h: HostView) => (h.monitor ? byName.get(h.monitor)?.status : undefined);
+  // a machine's Kuma monitor decides its state; without one on the status page, Glances answering (or not) does
+  const hostStatus = (h: HostView): BeatStatus | undefined => {
+    const kuma = h.monitor ? byName.get(h.monitor)?.status : undefined;
+    if (kuma != null || !h.hasGlances) return kuma;
+    const r = reading.get(h.name);
+    return r == null ? undefined : r.metrics ? 1 : 0;
+  };
   const net = internet?.monitor;
 
   // clusters follow each host's first via: a host others reach that way is a hub holding all it reaches; otherwise hosts sharing a group
