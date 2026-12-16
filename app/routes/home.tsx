@@ -23,7 +23,7 @@ export async function loader() {
     title: cfg.title,
     services: cfg.services,
     internet: cfg.internet,
-    hosts: cfg.hosts.map(({ name, monitor, hasGlances }) => ({ name, monitor, hasGlances })),
+    hosts: cfg.hosts.map(({ name, monitor, hasGlances, group }) => ({ name, monitor, hasGlances, group })),
     system: (await getSystem(cfg.hosts)) as SystemPayload,
     systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
     groups: cfg.groups,

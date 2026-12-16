@@ -7,14 +7,18 @@ internet:
   label: 1.1.1.1
   warn_ms: 100
 
-# Machines. monitor = a Kuma ping/TCP monitor for reachability (default: the name).
-# glances = that machine's Glances REST address (`glances -w`, port 61208). Use LAN addresses, even for
-#   the NUC itself: inside the container, 127.0.0.1 is the container, not the NUC.
-# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000).
+# Machines: as many as you like, named however you like. monitor = a Kuma ping/TCP monitor for
+#   reachability (default: the name).
+# glances = that machine's Glances REST address (`glances -w`, port 61208). Use LAN addresses, even for the
+#   machine running the dashboard: inside the container, 127.0.0.1 is the container, not that machine.
+# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
+#   group (hosts with the same group are drawn as one cluster on the map).
 # Check them with: docker compose exec dashboard npm run check:kuma
 hosts:
-  - { name: NUC, glances: "http://nuc.lan:61208" }
-  - { name: NAS, glances: "http://nas.lan:61208", disk: /volume1 }
+  - { name: server-1, glances: "http://server-1.lan:61208" }
+  - { name: storage,  glances: "http://storage.lan:61208", disk: /mnt/data }
+  # - { name: pve-1, glances: "http://pve-1.lan:61208", group: proxmox }
+  # - { name: pve-2, glances: "http://pve-2.lan:61208", group: proxmox }
 
 services:
   # name, icon, description, group and url are required.

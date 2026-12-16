@@ -25,6 +25,8 @@ export interface HostView {
   /** Kuma ping/TCP monitor that tells whether the machine is reachable */
   monitor: string | null;
   hasGlances: boolean;
+  /** hosts with the same group are drawn as one cluster on the map */
+  group: string | null;
 }
 
 export interface HostMetrics {

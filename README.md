@@ -28,7 +28,7 @@
 | 🔗 **Quicklinks** | Every service in `services.yaml`, grouped, with its icon and a status light. Built for the household, not just the admin. |
 | 🚨 **Alerts that mean it** | When something is down, an alert band names it, the hex field goes into breach and a timer counts how long it has been down. |
 | 📡 **Uptime Kuma, read only** | Status comes from a public Kuma status page, read on the server. Kuma itself is never changed. |
-| 🖥️ **Machines** | CPU history, RAM, disk and network for the NUC and the NAS, from Glances. |
+| 🖥️ **Machines** | Any number of machines (mini PCs, Pis, NAS boxes, cluster nodes, VMs) on a live map, grouped into clusters if you like, with CPU history, RAM, disk and network from Glances. |
 | 🛟 **Fails soft** | If Kuma drops out, the page keeps the last good state, dims it and says so. The links keep working. |
 | 🩺 **Setup check** | One command tells you what the dashboard would get wrong: wrong slug, misspelt monitor names, missing disks, unreachable Glances. |
 
@@ -36,18 +36,19 @@
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>(any device on the LAN / Tailscale)"] -->|":8088"| D["eva-dashboard<br/>container on the NUC"]
+  B["Browser<br/>(any device on the LAN / Tailscale)"] -->|":8088"| D["eva-dashboard<br/>container on any Docker host"]
   D -->|"public status page<br/>/api/status-page/&lt;slug&gt;"| K["Uptime Kuma"]
-  D -->|"REST API v4 :61208"| G1["Glances on the NUC"]
-  D -->|"REST API v4 :61208"| G2["Glances on the DS420+"]
+  D -->|"REST API v4 :61208"| G1["Glances on machine 1"]
+  D -->|"REST API v4 :61208"| G2["Glances on machine 2"]
+  D -.->|"…one per machine"| GN["Glances on machine N"]
   Y[("services.yaml<br/>(read-only mount)")] --> D
   GH["GitHub Release → CI"] -->|"push :latest"| R[("ghcr.io")]
   R -->|"docker compose pull"| D
 ```
 
-## 🚀 Install on the NUC
+## 🚀 Install
 
-You need Docker with Compose, a **published** Uptime Kuma status page that lists your monitors, and [Glances](#-glances) on each machine you want metrics for.
+Run it on any machine with Docker and Compose. You need a **published** Uptime Kuma status page that lists your monitors, and [Glances](#-glances) on each machine you want metrics for.
 
 **1. Make a folder with the three files** (`docker-compose.yml`, `.env.example`, `services.yaml`). Download them from GitHub, or copy them from a checkout:
 
@@ -70,7 +71,7 @@ cp .env.example .env && nano .env
 docker compose up -d
 ```
 
-The dashboard is at `http://<nuc>:8088/` and comes back by itself after a reboot.
+The dashboard is at `http://<docker-host>:8088/` and comes back by itself after a reboot.
 
 **5. Check the setup:**
 
@@ -80,7 +81,7 @@ docker compose exec dashboard npm run check:kuma
 
 ### 🔄 Updating
 
-`latest` is the newest GitHub release. When a new release is out, on the NUC:
+`latest` is the newest GitHub release. When a new release is out, on the machine that runs the dashboard:
 
 ```bash
 docker compose pull && docker compose up -d
@@ -106,10 +107,10 @@ No rebuild or pull is needed. If the file has a mistake, the page shows an error
 
 ## 📈 Glances
 
-The dashboard reads Glances' REST API (v4) on port 61208. Use each machine's **LAN address** in `services.yaml`, the NUC's included: inside the container, `127.0.0.1` is the container itself.
+The dashboard reads Glances' REST API (v4) on port 61208. Run it on each machine you want metrics for and use each machine's **LAN address** in `services.yaml`, including the machine that runs the dashboard: inside the container, `127.0.0.1` is the container itself. Machines without Glances still appear on the map with their Kuma status.
 
 <details>
-<summary><b>Glances compose for the NUC</b> (or any Linux machine with Docker)</summary>
+<summary><b>Glances on a Linux machine with Docker</b></summary>
 
 ```yaml
 services:
@@ -128,17 +129,17 @@ services:
 </details>
 
 <details>
-<summary><b>Glances on the Synology DS420+</b> (Container Manager)</summary>
+<summary><b>Glances on a NAS</b> (Synology, QNAP, TrueNAS, Unraid…)</summary>
 
-In **Container Manager → Project → Create**, paste the same compose, adding the data volume so Glances can report its free space:
+Most NAS systems can run the same compose in their container app (Synology Container Manager, QNAP Container Station, TrueNAS or Unraid apps). Glances only sees the disks mounted into its container, so add the data volume you want reported, read-only, at the same path:
 
 ```yaml
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /volume1:/volume1:ro
+      - /path/to/data:/path/to/data:ro    # e.g. /volume1 on Synology, /mnt/tank on TrueNAS
 ```
 
-Then give the NAS `glances: "http://<nas-ip>:61208"` and `disk: /volume1` in `services.yaml`. In a browser, `http://<nas-ip>:61208/api/4/quicklook` should return JSON.
+Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/4/quicklook` should return JSON.
 
 </details>
 
@@ -154,9 +155,11 @@ internet:                             # optional: a Kuma ping monitor drives the
   label: 1.1.1.1
   warn_ms: 100
 
-hosts:                                # optional: the physical machines
-  - { name: NUC, glances: "http://192.168.1.10:61208" }
-  - { name: NAS, glances: "http://192.168.1.11:61208", disk: /volume1 }
+hosts:                                # optional: any number of machines, any names
+  - { name: pve-1, glances: "http://192.168.1.10:61208", group: proxmox }
+  - { name: pve-2, glances: "http://192.168.1.11:61208", group: proxmox }
+  - { name: storage, glances: "http://192.168.1.12:61208", disk: /mnt/data }
+  - { name: pi }                      # status only, no Glances
 
 services:
   - { name: Immich, icon: immich, description: Photos and videos, group: Life, url: "http://192.168.1.10:2283" }
@@ -176,7 +179,7 @@ services:
 
   `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached (in `ICON_CACHE_DIR`), so phones and laptops never fetch them from the internet. The dashboard host needs internet access for the first download; an unknown name is logged and shown as a placeholder.
 - **Status lights** come from the Kuma monitor with the same name as the service. Use `monitor: "Other name"` if the Kuma monitor is named differently, or `monitor: false` for a link with no light. Names must match exactly.
-- **Machines** take `glances`, `disk` (mount point, default `/`), `interface` (default: the busiest), `link_mbit` (default 1000) and `monitor` (the Kuma monitor that says whether the machine is reachable; default: its name).
+- **Machines** take `glances`, `disk` (mount point, default `/`), `interface` (default: the busiest), `link_mbit` (default 1000), `monitor` (the Kuma monitor that says whether the machine is reachable; default: its name) and `group`. Machines with the same `group` are drawn as one cluster on the map; the rest link straight to the home network.
 - Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
 
 Full rules: [openspec/specs/dashboard-config/spec.md](openspec/specs/dashboard-config/spec.md).
@@ -191,8 +194,8 @@ docker compose exec dashboard npm run check:kuma
 == Monitor names (services.yaml vs status page)
 FAIL  service "Mealie": no monitor named "Meali" on the status page; did you mean "Mealie"?
 
-== Glances  NAS  http://192.168.1.11:61208
-FAIL  NAS: disk "/volume1" is not a mount point Glances reports; it reports: /, /volume2
+== Glances  storage  http://192.168.1.12:61208
+FAIL  storage: disk "/mnt/data" is not a mount point Glances reports; it reports: /, /mnt/backup
 ```
 
 It loads `services.yaml`, reads the status page and every machine's Glances, and reports everything the dashboard would get wrong. It only reads, and exits 0 when all is well, 1 otherwise. Run it after setting up, and again after changing Kuma or `services.yaml`.
@@ -212,7 +215,7 @@ It loads `services.yaml`, reads the status page and every machine's Glances, and
 | push to `main` | `edge`, `sha-<short>` |
 | **Run workflow** on a branch (Actions tab) | `<branch>`, `sha-<short>` |
 
-To try a branch on the NUC, run the workflow on it, then set `EVA_TAG=<branch>` (slashes become `-`, e.g. `claude-initial-release`) and `docker compose pull && docker compose up -d`.
+To try a branch on your server, run the workflow on it, then set `EVA_TAG=<branch>` (slashes become `-`, e.g. `claude-initial-release`) and `docker compose pull && docker compose up -d`.
 
 ## 🛠️ Development
 

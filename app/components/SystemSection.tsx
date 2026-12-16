@@ -34,17 +34,23 @@ export function SystemSection({
   const hostStatus = (h: HostView) => (h.monitor ? byName.get(h.monitor)?.status : undefined);
   const net = internet?.monitor;
 
-  // physical machines only: the home network in the centre, one node per machine
+  // the home network and one node per machine; machines sharing a group form a cluster
   const nodes: SystemMapNode[] = [
     { id: "net", label: "HOME-NET", status: net ? mapStatus(net.status) : "idle", value: net?.ping != null && net.status !== 0 ? `${Math.round(net.ping)}MS` : undefined },
     ...hosts.map((h): SystemMapNode => {
       const cpu = reading.get(h.name)?.metrics?.cpu;
       const m = reading.get(h.name)?.metrics;
       const meta = m ? [`CPU ${Math.round(m.cpu ?? 0)}%`, `RAM ${Math.round(m.mem ?? 0)}%`, `DISK ${Math.round(m.disk ?? 0)}%`] : undefined;
-      return { id: `h:${h.name}`, label: h.name.toUpperCase(), kind: "machine", status: mapStatus(hostStatus(h)), value: cpu != null ? `CPU ${Math.round(cpu)}%` : undefined, meta };
+      return { id: `h:${h.name}`, label: h.name.toUpperCase(), kind: "machine", group: h.group ?? undefined, status: mapStatus(hostStatus(h)), value: cpu != null ? `CPU ${Math.round(cpu)}%` : undefined, meta };
     }),
   ];
-  const links: SystemMapLink[] = hosts.map((h) => ({ from: "net", to: `h:${h.name}`, weight: 3 }));
+  // an ungrouped machine links to the network; a group links through its first machine (the hub)
+  const hubOf = new Map<string, string>();
+  for (const h of hosts) if (h.group && !hubOf.has(h.group)) hubOf.set(h.group, h.name);
+  const links: SystemMapLink[] = hosts.map((h) => {
+    const hub = h.group ? hubOf.get(h.group) : undefined;
+    return hub && hub !== h.name ? { from: `h:${hub}`, to: `h:${h.name}`, weight: 2 } : { from: "net", to: `h:${h.name}`, weight: 3 };
+  });
   const lost = hosts.filter((h) => hostStatus(h) === 0);
   const result = lost.length
     ? { label: `${lost.map((h) => h.name.toUpperCase()).join(" · ")} LOST`, tone: "fail" as const }
@@ -86,7 +92,8 @@ export function SystemSection({
   });
 
   return (
-    <div className="system-grid">
+    // past two machines the map and the per-machine tiles each get a full row
+    <div className="system-grid" data-many={hosts.length > 2 || undefined}>
       <div className="system-resp">
         <EvaBarChart
           data={resp}
@@ -149,6 +156,7 @@ export function SystemSection({
         <EvaSystemMap
           nodes={nodes}
           links={links}
+          center={hubOf.size ? "net" : undefined}
           plate={{ code: "SYS-01", lines: [`MACHINES : ${hosts.length}`, `UPLINK : ${internet?.label ?? "—"}`], title: "系統図", result }}
           aria-label="System map of the machines on the home network"
         />

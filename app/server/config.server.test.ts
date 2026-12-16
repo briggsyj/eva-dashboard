@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "./config.server";
 
-const svc = (o: Record<string, unknown> = {}) => ({ name: "Frigate", icon: "frigate", description: "Cameras", group: "Life", url: "http://nas.lan:5000", ...o });
+const svc = (o: Record<string, unknown> = {}) => ({ name: "Frigate", icon: "frigate", description: "Cameras", group: "Life", url: "http://home.lan:5000", ...o });
 const yaml = (doc: unknown) => JSON.stringify(doc); // JSON is valid YAML
 const load = (doc: unknown, warn: (m: string) => void = () => {}) => parseConfig(yaml(doc), warn);
 const problems = (doc: unknown) => {
@@ -27,12 +27,12 @@ describe("Service fields", () => {
     expect(problems({ services: [svc(), svc({ name: "Mealie", icon: "", url: undefined })] })).toContain("services[1] (Mealie): missing icon, url");
   });
 
-  it.each(["nas.lan", "ftp://nas.lan"])("Invalid URL: %s", (url) => {
+  it.each(["home.lan", "ftp://home.lan"])("Invalid URL: %s", (url) => {
     expect(problems({ services: [svc({ url })] })).toContain("url must be an absolute http(s) URL");
   });
 
   it("accepts https", () => {
-    expect(load({ services: [svc({ url: "https://nas.lan" })] }).services[0].url).toBe("https://nas.lan");
+    expect(load({ services: [svc({ url: "https://home.lan" })] }).services[0].url).toBe("https://home.lan");
   });
 
   it("Duplicate name: second of Mealie/mealie is reported", () => {
@@ -42,7 +42,7 @@ describe("Service fields", () => {
   });
 
   it("Duplicate of an invalid service: only the bad URL is reported", () => {
-    const msg = problems({ services: [svc({ name: "Mealie", url: "nas.lan" }), svc({ name: "mealie" })] });
+    const msg = problems({ services: [svc({ name: "Mealie", url: "home.lan" }), svc({ name: "mealie" })] });
     expect(msg).toContain("services[0] (Mealie): url must be");
     expect(msg).not.toContain("duplicate");
   });
@@ -50,7 +50,7 @@ describe("Service fields", () => {
 
 describe("All problems reported together", () => {
   it("Several problems: counted and all listed", () => {
-    const msg = problems({ services: [svc({ url: "nas.lan" }), svc({ name: "Mealie", group: "" })] });
+    const msg = problems({ services: [svc({ url: "home.lan" }), svc({ name: "Mealie", group: "" })] });
     expect(msg).toMatch(/^services\.yaml has 2 problems:/);
     expect(msg).toContain("services[0] (Frigate): url must be");
     expect(msg).toContain("services[1] (Mealie): missing group");
@@ -124,22 +124,27 @@ describe("Service monitor matching", () => {
   }).services;
   it("Default monitor", () => expect(def).toMatchObject({ monitor: "Mealie", monitorExplicit: false }));
   it("Explicit monitor", () => expect(explicit).toMatchObject({ monitor: "Actual Budget (web)", monitorExplicit: true }));
-  it("Not monitored", () => expect(off).toMatchObject({ monitor: null, url: "http://nas.lan:5000" }));
+  it("Not monitored", () => expect(off).toMatchObject({ monitor: null, url: "http://home.lan:5000" }));
 });
 
 describe("Machines", () => {
   it("Minimal machine: monitor by name, no Glances, defaults", () => {
-    const [h] = load({ hosts: [{ name: "NUC" }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "NUC", monitor: "NUC", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000 });
+    const [h] = load({ hosts: [{ name: "server-1" }], services: [svc()] }).hosts;
+    expect(h).toEqual({ name: "server-1", monitor: "server-1", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000, group: null });
   });
 
   it("reads the optional settings", () => {
-    const [h] = load({ hosts: [{ name: "NAS", glances: "http://nas.lan:61208/", disk: "/volume1", interface: "eth0", link_mbit: 2500, monitor: false }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "NAS", monitor: null, glances: "http://nas.lan:61208", hasGlances: true, disk: "/volume1", iface: "eth0", linkMbit: 2500 });
+    const [h] = load({ hosts: [{ name: "storage", glances: "http://storage.lan:61208/", disk: "/mnt/data", interface: "eth0", link_mbit: 2500, monitor: false, group: " proxmox " }], services: [svc()] }).hosts;
+    expect(h).toEqual({ name: "storage", monitor: null, glances: "http://storage.lan:61208", hasGlances: true, disk: "/mnt/data", iface: "eth0", linkMbit: 2500, group: "proxmox" });
   });
 
-  it.each([[{ name: "NAS", glances: "nas.lan:61208" }], [{ name: "NAS", link_mbit: 0 }]])("Invalid machine: %j", (host) => {
-    expect(problems({ hosts: [host], services: [svc()] })).toContain("hosts[0] (NAS):");
+  it.each([[{ name: "storage", glances: "storage.lan:61208" }], [{ name: "storage", link_mbit: 0 }]])("Invalid machine: %j", (host) => {
+    expect(problems({ hosts: [host], services: [svc()] })).toContain("hosts[0] (storage):");
+  });
+
+  it("Grouped machines share a group; a blank or non-text group is none", () => {
+    const hosts = load({ hosts: [{ name: "pve-1", group: "proxmox" }, { name: "pve-2", group: "proxmox" }, { name: "pi", group: "" }, { name: "nas", group: 3 }], services: [svc()] }).hosts;
+    expect(hosts.map((h) => h.group)).toEqual(["proxmox", "proxmox", null, null]);
   });
 
   it("requires a name", () => {

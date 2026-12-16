@@ -37,7 +37,7 @@ Each service SHALL have a non-empty `name`, `icon`, `description`, `group` and `
 - **THEN** loading fails with an error naming the service's position, its name if given, and the missing fields
 
 #### Scenario: Invalid URL
-- **WHEN** a service's `url` is `nas.lan` or `ftp://nas.lan`
+- **WHEN** a service's `url` is `home.lan` or `ftp://home.lan`
 - **THEN** loading fails with an error saying the url must be an absolute http(s) URL
 
 #### Scenario: Duplicate name
@@ -89,15 +89,19 @@ Each service SHALL be linked to a Kuma monitor by name. By default the monitor n
 - **THEN** it is shown as a link with no status
 
 ### Requirement: Machines
-The optional `hosts:` list SHALL describe the physical machines. Each has a required `name`, an optional `glances` http(s) base URL, `disk` mount point (default `/`), `interface` (default: the busiest), `link_mbit` (positive, default 1000) and `monitor` (default: the machine name; `false` for none).
+The optional `hosts:` list SHALL describe the machines, any number of them with any names. Each has a required `name`, an optional `glances` http(s) base URL, `disk` mount point (default `/`), `interface` (default: the busiest), `link_mbit` (positive, default 1000), `monitor` (default: the machine name; `false` for none) and `group` (a label; hosts with the same label form a cluster; default none).
 
 #### Scenario: Minimal machine
-- **WHEN** a host has only `name: NUC`
-- **THEN** it is shown on the system map with its status from the Kuma monitor `NUC` and no metrics
+- **WHEN** a host has only `name: server-1`
+- **THEN** it is shown on the system map with its status from the Kuma monitor `server-1`, no metrics and no group
 
 #### Scenario: Invalid machine
-- **WHEN** a host has `glances: nas.lan:61208` or `link_mbit: 0`
+- **WHEN** a host has `glances: storage.lan:61208` or `link_mbit: 0`
 - **THEN** loading fails with an error naming the host
+
+#### Scenario: Grouped machines
+- **WHEN** hosts `pve-1` and `pve-2` both have `group: proxmox`
+- **THEN** both are in the group `proxmox`
 
 ### Requirement: Internet monitor
 The optional `internet:` block SHALL name a Kuma `monitor` (required), a `label` (default `INTERNET`) and `warn_ms` (positive, default 100), the latency above which the connection reads as slow.

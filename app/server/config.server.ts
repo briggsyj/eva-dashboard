@@ -14,7 +14,7 @@ export interface InternetConfig {
 }
 
 export interface HostConfig extends HostView {
-  /** Glances REST base URL, e.g. http://nas.lan:61208 */
+  /** Glances REST base URL, e.g. http://server-1.lan:61208 */
   glances: string | null;
   /** filesystem mount point to report, default "/" */
   disk: string;
@@ -107,6 +107,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     hosts.push({
       name, glances, linkMbit, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
       monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
+      group: asText(h.group) || null,
     });
   });
 
