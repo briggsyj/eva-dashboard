@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Site favicon
-The optional top-level `favicon:` SHALL set the browser-tab icon. It MUST be an image file path (`.svg`, `.png`, `.jpg`, `.jpeg` or `.ico`, relative to the folder holding `services.yaml`), an `http://` or `https://` URL, or a `data:image/` URL. The dashboard SHALL serve a file favicon itself; if the file is missing or not an image, it SHALL log a warning and use the built-in icon. Without it, the dashboard SHALL use a built-in neutral icon (an orange hexagon on black). An invalid value SHALL be reported as a config error, like other invalid fields.
+The optional top-level `favicon:` SHALL set the browser-tab icon: an image file (`.svg`, `.png`, `.jpg`, `.jpeg`, `.ico`) relative to the `services.yaml` folder, which the dashboard serves, or an http(s) or `data:image/` URL. A missing or non-image file SHALL log a warning and use the built-in icon (an orange hexagon on black), as does no `favicon:`. An invalid value SHALL be a config error.
 
 #### Scenario: Default icon
 - **WHEN** `favicon:` is absent
