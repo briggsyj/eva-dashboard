@@ -15,6 +15,7 @@ import { getStatus } from "~/server/kuma.server";
 import { getSystem } from "~/server/glances.server";
 import { warmIcons } from "~/server/icons.server";
 import { SystemSection } from "~/components/SystemSection";
+import { Terrain } from "~/components/Terrain";
 
 export async function loader() {
   const cfg = getConfig();
@@ -313,6 +314,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             />
           </section>
         )}
+
+        <Terrain services={services} monitors={status.monitors} stale={stale} />
 
         <footer className="foot">
           <span>SOURCE · UPTIME KUMA · GLANCES</span>

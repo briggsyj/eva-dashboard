@@ -23,6 +23,7 @@ eva-dashboard is a self-hosted home dashboard with an Evangelion look. It shows 
 | 🚨 **Alerts that mean it** | When something is down, an alert band names it and a timer counts how long it has been down. |
 | 📡 **Uptime Kuma, read only** | Status comes from a public Kuma status page, read on the server. Kuma itself is never changed. |
 | 🖥️ **Machines** | Any number of machines on a live map, in clusters if you like, with CPU history, RAM, disk and network. |
+| ⛰️ **Service terrain** | A 3D map at the foot of the page with one hill per service, as tall as its response time, so slow and down services stand out. Needs no extra setup. |
 | 🛟 **Fails soft** | If Kuma drops out, the page keeps the last good state, dims it and says so. The links keep working. |
 | 🩺 **Setup check** | One command tells you what the dashboard would get wrong: wrong slug, misspelt monitor names, missing disks, unreachable Glances. |
 
