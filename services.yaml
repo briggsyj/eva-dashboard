@@ -14,11 +14,15 @@ internet:
 # Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
 #   group (hosts with the same group are drawn as one cluster on the map).
 # Check them with: docker compose exec dashboard npm run check:kuma
+# network: HOME-NET   # optional: the label of the map's centre
 hosts:
+  # optional per host: kind (router, switch, server …) and via (the host it connects through)
   - { name: server-1, glances: "http://server-1.lan:61208" }
   - { name: storage,  glances: "http://storage.lan:61208", disk: /mnt/data }
   # - { name: pve-1, glances: "http://pve-1.lan:61208", group: proxmox }
   # - { name: pve-2, glances: "http://pve-2.lan:61208", group: proxmox }
+  # - { name: switch, kind: switch }
+  # - { name: pve-3, kind: server, glances: "http://pve-3.lan:61208", via: switch }
 
 services:
   # name, icon, description, group and url are required.
