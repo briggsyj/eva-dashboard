@@ -75,6 +75,8 @@ export interface MonitorView {
   message: string;
   /** ping per beat, oldest first, aligned with beats; null where there was no reply */
   pings: (number | null)[];
+  /** on standby because the monitor went quiet: the last heartbeat's own state (none if it never had one) */
+  lastBeat?: BeatStatus;
   /** ISO time the current status streak began (how long it has been down, degraded or up) */
   since?: string;
 }

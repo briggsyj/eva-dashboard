@@ -69,7 +69,8 @@ export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[], 
     }
     const shown = beats.slice(-BEATS_SHOWN);
     const lastAt = last ? parseKumaTime(last.time) : undefined;
-    const quiet = now != null && lastAt != null && now - Date.parse(lastAt) > quietMs;
+    // silence means paused: a long gap, or (with the time known) no heartbeat at all
+    const quiet = now != null && (lastAt == null || now - Date.parse(lastAt) > quietMs);
     return {
       id: m.id,
       name: m.name,
@@ -79,8 +80,9 @@ export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[], 
       uptime24: num(uptime[`${m.id}_24`]),
       beats: shown.map((b) => asStatus(b.status)),
       pings: shown.map((b) => num(b.ping)),
-      message: quiet ? `No heartbeat since ${lastAt!.slice(11, 16)} UTC (paused?)` : last ? str(last.msg) : "No heartbeat yet",
+      message: quiet ? (lastAt ? `No heartbeat since ${lastAt.slice(11, 16)} UTC (paused?)${last ? ` · last: ${str(last.msg)}` : ""}` : "No heartbeats (paused?)") : last ? str(last.msg) : "No heartbeat yet",
       since: quiet ? lastAt : since,
+      ...(quiet && last ? { lastBeat: asStatus(last.status) } : {}),
     };
   });
 }

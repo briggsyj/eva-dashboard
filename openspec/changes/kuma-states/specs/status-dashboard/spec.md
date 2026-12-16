@@ -28,7 +28,7 @@ The page SHALL show a verdict: "ALL NOMINAL", "N ON STANDBY", "N PENDING", "N SE
 - **THEN** the verdict reads "1 SERVICE DOWN" with "15 of 17 monitors responding"
 
 ### Requirement: Verdict tags and alarm
-While fresh, the verdict SHALL tag up to four affected monitors by name, marked LOST (down), PENDING (pending) or STANDBY (standby), and show an alarm plate: ALERT when any is down, otherwise PENDING when any is pending, otherwise STANDBY when any is on standby. When stale it SHALL show NO LINK and no tags.
+While fresh, the verdict SHALL tag up to four affected monitors by name, marked LOST (down), PENDING (pending), STANDBY (standby) or STANDBY·DOWN (standby after its last check failed: planned downtime), and show an alarm plate: ALERT when any is down, otherwise PENDING when any is pending, otherwise STANDBY when any is on standby. When stale it SHALL show NO LINK and no tags.
 
 #### Scenario: Only degraded
 - **WHEN** Mealie is pending and nothing is down

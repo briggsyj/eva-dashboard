@@ -56,7 +56,14 @@ describe("heartbeats (kuma-status: Monitor state)", () => {
     const quiet = byName(parseHeartbeats(incident, parsePage(page).monitors, lastAt + 11 * 60_000), "Immich");
     expect(quiet).toMatchObject({ status: 3, since: parseKumaTime(raw.at(-1)!.time) });
     expect(quiet.message).toMatch(/paused/);
+    expect(quiet.lastBeat).toBe(0); // it was down when it went quiet: planned downtime
     expect(byName(parseHeartbeats(incident, parsePage(page).monitors, lastAt + 5 * 60_000), "Immich").status).toBe(0);
+  });
+
+  it("No heartbeats at all, with the time known: standby", () => {
+    const m = byName(parseHeartbeats(edge, edgeMonitors, Date.now()), "Fresh");
+    expect(m).toMatchObject({ status: 3, message: "No heartbeats (paused?)", since: undefined });
+    expect(m.lastBeat).toBeUndefined();
   });
 
   it("No heartbeat yet: pending with that message", () => {
