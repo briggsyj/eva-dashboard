@@ -10,12 +10,13 @@ const SLUG = process.env.STATUS_SLUG ?? "home";
 let scenario = process.env.SCENARIO ?? "nominal";
 
 const cfg = parse(readFileSync(process.env.CONFIG_PATH ?? "./mock/services.yaml", "utf8"));
-const svc = cfg.services.filter((s) => s.monitor !== false);
+// entries with `check:` are checked by the dashboard itself, not by Kuma
+const svc = cfg.services.filter((s) => s.monitor !== false && s.check == null);
 const monitors = svc.map((s, i) => ({ id: i + 1, name: s.name, group: s.group }));
-for (const h of cfg.hosts ?? []) if (h.monitor !== false) monitors.push({ id: monitors.length + 1, name: h.monitor ?? h.name, group: "MACHINES", host: true });
+for (const h of cfg.hosts ?? []) if (h.monitor !== false && h.check == null) monitors.push({ id: monitors.length + 1, name: h.monitor ?? h.name, group: "MACHINES", host: true });
 const hostMonitors = monitors.filter((m) => m.host);
 const lastHost = hostMonitors.at(-1)?.name; // the "incident" scenario loses this machine
-if (cfg.internet) monitors.push({ id: monitors.length + 1, name: cfg.internet.monitor, group: "NETWORK", net: true });
+if (cfg.internet?.monitor) monitors.push({ id: monitors.length + 1, name: cfg.internet.monitor, group: "NETWORK", net: true });
 
 const rng = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 const utc = (ms) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
@@ -102,3 +103,11 @@ for (const h of cfg.hosts ?? []) {
 }
 
 server.listen(PORT, () => console.log(`mock kuma on :${PORT} slug=${SLUG} scenario=${scenario}`));
+
+// ---- targets for URL checks (check: "http://127.0.0.1:3398/<name>") ----
+// Answers 200, except /down-in-incident, which answers 503 in the "incident" scenario.
+const CHECK_PORT = Number(process.env.MOCK_CHECK_PORT ?? 3398);
+http.createServer((req, res) => {
+  const bad = scenario === "incident" && req.url?.startsWith("/down-in-incident");
+  setTimeout(() => res.writeHead(bad ? 503 : 200, { "content-type": "text/plain" }).end(bad ? "unavailable" : "ok"), 5 + Math.random() * 30);
+}).listen(CHECK_PORT, "127.0.0.1", () => console.log(`mock URL-check targets on :${CHECK_PORT}`));

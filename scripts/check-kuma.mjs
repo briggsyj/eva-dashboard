@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// One-shot setup check: services.yaml, the Uptime Kuma status page and each machine's Glances,
+// One-shot setup check: services.yaml, the Uptime Kuma status page, URL checks and each machine's Glances,
 // read with the app's own parsers. Only GET requests; nothing is changed.
-//   npm run check:kuma                                   (from a checkout on the LAN)
-//   docker compose exec dashboard npm run check:kuma     (inside the container)
+//   npm run check                                   (from a checkout on the LAN)
+//   docker compose exec dashboard npm run check     (inside the container; `check:kuma` is the old name)
 // Exit status: 0 when nothing FAILs, 1 otherwise.
 import fs from "node:fs";
 
@@ -15,9 +15,10 @@ if (major < 22 || (major === 22 && minor < 18)) {
 const { parseConfig } = await import("../app/server/config.server.ts");
 const { parsePage, parseHeartbeats } = await import("../app/server/kuma-normalize.ts");
 const { parseGlances, netRates, GLANCES_APIS } = await import("../app/server/glances-parse.ts");
+const { probe } = await import("../app/server/url-check.ts");
 
 const CONFIG_PATH = process.env.CONFIG_PATH ?? "./services.yaml";
-const KUMA_URL = (process.env.KUMA_URL ?? "http://localhost:3001").replace(/\/+$/, "");
+const KUMA_URL = (process.env.KUMA_URL ?? "").trim().replace(/\/+$/, ""); // empty = no Kuma, as the app
 const SLUG = process.env.STATUS_SLUG ?? "home";
 const KUMA_TIMEOUT = 8_000; // as the app
 const GLANCES_TIMEOUT = 4_000; // as the app
@@ -70,7 +71,7 @@ let config = null;
 try {
   const text = fs.readFileSync(CONFIG_PATH, "utf8");
   config = parseConfig(text, (m) => warn(m.replace(/^\[config\] /, "")));
-  ok(`${config.services.length} services in ${config.groups.length} groups, ${config.hosts.length} machines${config.internet ? `, internet monitor "${config.internet.monitor}"` : ""}`);
+  ok(`${config.services.length} services in ${config.groups.length} groups, ${config.hosts.length} machines, ${config.checks.length} URL checks${config.internet && !config.internet.monitor.startsWith("check:") ? `, internet monitor "${config.internet.monitor}"` : ""}`);
 } catch (e) {
   fail(e.code ? `cannot read ${CONFIG_PATH}: ${e.message}` : e.message);
 }
@@ -78,9 +79,12 @@ try {
 // ---- 2. Kuma status page ----
 const pageUrl = `${KUMA_URL}/api/status-page/${encodeURIComponent(SLUG)}`;
 const beatUrl = `${KUMA_URL}/api/status-page/heartbeat/${encodeURIComponent(SLUG)}`;
-head(`Uptime Kuma  ${pageUrl}`);
 let monitors = null;
-try {
+if (!KUMA_URL) {
+  head("Uptime Kuma");
+  info("KUMA_URL is not set: no Kuma, status comes from URL checks only");
+} else try {
+  head(`Uptime Kuma  ${pageUrl}`);
   let page;
   try {
     page = parsePage(await getJson(pageUrl, KUMA_TIMEOUT));
@@ -96,7 +100,7 @@ try {
   }
   monitors = beats;
   ok(`status page "${SLUG}" has ${monitors.length} monitors${page.incident ? `; incident posted: "${page.incident.title}"` : ""}`);
-  const word = { 0: "DOWN", 1: "up", 2: "PENDING" };
+  const word = { 0: "DOWN", 1: "up", 2: "PENDING", 3: "STANDBY" };
   const w = Math.max(...monitors.map((m) => m.name.length), 4);
   for (const m of monitors) info(`${m.name.padEnd(w)}  ${m.group.padEnd(12)}  ${word[m.status].padEnd(7)}  ${m.ping == null ? "no ping" : `${m.ping} ms`}`);
 } catch (e) {
@@ -110,9 +114,9 @@ if (config && monitors) {
   const names = monitors.map((m) => m.name);
   const referenced = new Set();
   const want = [
-    ...config.services.filter((s) => s.monitor).map((s) => ({ what: `service "${s.name}"`, monitor: s.monitor, hint: s.monitorExplicit ? "" : " (set `monitor:` to its Kuma name, or `monitor: false` if it is not monitored)" })),
-    ...config.hosts.filter((h) => h.monitor).map((h) => ({ what: `machine "${h.name}"`, monitor: h.monitor, hint: " (set `monitor:` to its Kuma name, or `monitor: false`)" })),
-    ...(config.internet ? [{ what: "internet", monitor: config.internet.monitor, hint: "" }] : []),
+    ...config.services.filter((s) => s.monitor && !s.monitor.startsWith("check:")).map((s) => ({ what: `service "${s.name}"`, monitor: s.monitor, hint: s.monitorExplicit ? "" : " (set `monitor:` to its Kuma name, or `monitor: false` if it is not monitored)" })),
+    ...config.hosts.filter((h) => h.monitor && !h.monitor.startsWith("check:")).map((h) => ({ what: `machine "${h.name}"`, monitor: h.monitor, hint: " (set `monitor:` to its Kuma name, or `monitor: false`)" })),
+    ...(config.internet && !config.internet.monitor.startsWith("check:") ? [{ what: "internet", monitor: config.internet.monitor, hint: "" }] : []),
   ];
   let missing = 0;
   for (const x of want) {
@@ -126,7 +130,18 @@ if (config && monitors) {
   for (const m of monitors) if (!referenced.has(m.name)) warn(`"${m.name}" (${m.group}) is not in services.yaml: the dashboard shows it under UNLISTED`);
 }
 
-// ---- 4. Glances ----
+// ---- 4. URL checks ----
+if (config?.checks.length) {
+  head("URL checks (checked by the dashboard itself)");
+  const results = await Promise.all(config.checks.map((c) => probe(c.url)));
+  config.checks.forEach((c, i) => {
+    const r = results[i];
+    const line = `${c.name}  ${c.url}: ${r.message}${r.ping != null ? `, ${r.ping} ms` : ""}`;
+    r.ok ? ok(line) : fail(`${line} (counts as down)`);
+  });
+}
+
+// ---- 5. Glances ----
 if (config) {
   for (const h of config.hosts) {
     if (!h.glances) {

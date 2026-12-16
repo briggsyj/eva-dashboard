@@ -3,7 +3,7 @@ import { overallOf, summarise } from "./status";
 import type { BeatStatus, MonitorView } from "./types";
 
 const mon = (name: string, status: BeatStatus, o: Partial<MonitorView> = {}): MonitorView => ({
-  id: 0, name, group: "G", status, ping: 20, uptime24: 1, beats: [], pings: [], message: "", ...o,
+  id: 0, ref: name, name, group: "G", status, ping: 20, uptime24: 1, beats: [], pings: [], message: "", ...o,
 });
 
 describe("status-dashboard: Overall state", () => {

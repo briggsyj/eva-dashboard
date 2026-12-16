@@ -85,6 +85,14 @@ export function startSampling(hosts: readonly HostConfig[]) {
   sampler.unref();
 }
 
+/** After a config reload: sample the new machine list (CPU history is kept for machines that remain). */
+export function restartSampling(hosts: readonly HostConfig[]) {
+  if (sampler) clearInterval(sampler);
+  sampler = null;
+  cache.clear();
+  startSampling(hosts);
+}
+
 export async function getSystem(hosts: readonly HostConfig[]) {
   startSampling(hosts);
   return { hosts: await readHosts(hosts), history: [...history], sampleMs: SAMPLE_MS };

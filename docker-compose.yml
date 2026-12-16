@@ -1,8 +1,13 @@
-# eva-dashboard on any machine with Docker. Put this file, .env (from .env.example) and services.yaml in one folder, then:
-#   docker compose up -d                        start (and start again after a reboot)
-#   docker compose restart                      apply an edit to services.yaml
-#   docker compose pull && docker compose up -d update to the latest release
-#   docker compose exec dashboard npm run check:kuma   check Kuma, services.yaml and Glances
+# eva-dashboard on any machine with Docker. Layout:
+#   docker-compose.yml   this file
+#   .env                 settings (from .env.example); optional if you use no Kuma and the defaults
+#   config/              mounted read-only at /config (a folder, so live reload sees every save)
+#     services.yaml      what the page shows; edits apply live, no restart
+#     favicon.svg        optional, see `favicon:` in services.yaml
+#
+#   docker compose up -d                          start (and start again after a reboot)
+#   docker compose pull && docker compose up -d   update to the latest release
+#   docker compose exec dashboard npm run check   check services.yaml, Kuma, URL checks and Glances
 services:
   dashboard:
     image: ghcr.io/briggsyj/eva-dashboard:${EVA_TAG:-latest}
@@ -10,19 +15,11 @@ services:
     container_name: eva-dashboard
     restart: unless-stopped
     ports:
-      - "8088:8088"
+      - "${EVA_PORT:-8088}:8088"
+    # every variable in .env reaches the app: KUMA_URL, STATUS_SLUG, TZ, Glances passwords …
     env_file:
       - path: .env
         required: false
-    environment:
-      KUMA_URL: ${KUMA_URL:?set KUMA_URL in .env, e.g. KUMA_URL=http://192.168.1.20:3001}
-      STATUS_SLUG: ${STATUS_SLUG:-home}
-      TZ: ${TZ:-UTC}
     volumes:
-      - ./services.yaml:/config/services.yaml:ro
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
+      - ./config:/config:ro
+    # the image has its own health check (GET /healthz every 30 s)

@@ -25,7 +25,8 @@ hosts:
   - { name: pve-1, kind: server, glances: "http://127.0.0.1:61208", via: switch }
   - { name: pve-2, kind: server, glances: "http://127.0.0.1:61209", via: switch }
   - { name: storage, kind: nas, glances: "http://127.0.0.1:61210", disk: /mnt/data, glances_password_env: MOCK_GLANCES_PASSWORD, via: [switch, vpn] }
-  - { name: wireless-access-point, kind: ap }
+  # checked by URL against the mock's check targets (:3398); answers 503 in the incident scenario
+  - { name: wireless-access-point, kind: ap, check: "http://127.0.0.1:3398/down-in-incident" }
   - { name: vpn, kind: vpn }
   - { name: pi, kind: sbc, via: [wireless-access-point, vpn] }
 
@@ -39,6 +40,7 @@ services:
   # url opens the service; copy: "text" instead makes the tile copy that text (e.g. a game server address).
   # monitor is optional: the Uptime Kuma monitor name to show status for.
   #   omitted -> uses `name`;  monitor: false -> no status lamp
+  #   check: url (or check: "http://…") -> the dashboard checks the URL itself instead of Kuma
   - { name: Immich,         icon: immich,         description: Photos and videos,      group: Life, url: "http://home.lan:2283" }
   - { name: Mealie,         icon: sh-mealie,      description: Recipes and meal plans, group: Life, url: "http://home.lan:9925" }
   - { name: Actual Budget,  icon: sh-actual-budget, description: Household budget,       group: Life, url: "http://home.lan:5006" }
@@ -53,4 +55,6 @@ services:
   - { name: Grafana,        icon: grafana,        description: Graphs and metrics,    group: Infra, url: "http://home.lan:3000" }
   - { name: Gitea,          icon: gitea,          description: Code hosting,           group: Infra, url: "http://home.lan:3001" }
   - { name: Uptime Kuma,    icon: uptimekuma,     description: Service monitoring,    group: Infra, url: "http://home.lan:3002", monitor: false }
+  # check: url = the dashboard checks the tile's own url (here a mock target), not Kuma
+  - { name: Docs,           icon: mdi-book-open-variant, description: Hosted wiki,     group: Infra, url: "http://127.0.0.1:3398/docs", check: url }
   - { name: Game server,    icon: mdi-gamepad-variant, description: Copy the address,  group: Infra, copy: "192.168.1.50:16261", monitor: false }

@@ -73,6 +73,7 @@ export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[], 
     const quiet = now != null && (lastAt == null || now - Date.parse(lastAt) > quietMs);
     return {
       id: m.id,
+      ref: m.name,
       name: m.name,
       group: m.group,
       status: quiet ? 3 : last ? asStatus(last.status) : 2,

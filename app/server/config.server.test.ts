@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "./config.server";
 
 const svc = (o: Record<string, unknown> = {}) => ({ name: "Frigate", icon: "frigate", description: "Cameras", group: "Life", url: "http://home.lan:5000", ...o });
@@ -191,6 +191,16 @@ describe("Site name", () => {
   it("Set", () => expect(load({ site: "THE LAB", network: "INTERNET", services: [svc()] })).toMatchObject({ site: "THE LAB", network: "INTERNET" }));
 });
 
+describe("Site favicon", () => {
+  it("Default", () => expect(load({ services: [svc()] }).favicon).toBeNull());
+  it("Custom icon", () => expect(load({ favicon: "https://example.lan/duck.svg", services: [svc()] }).favicon).toBe("https://example.lan/duck.svg"));
+  it("Data URL", () => expect(load({ favicon: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", services: [svc()] }).favicon).toMatch(/^data:image/));
+  it.each(["duck.svg", "icons/duck.png", "/config/duck.ico"])("File path: %s", (favicon) => expect(load({ favicon, services: [svc()] }).favicon).toBe(favicon));
+  it.each(["duck.txt", "ftp://x/duck.svg", "data:text/html,<b>"])("Invalid value: %s", (favicon) => {
+    expect(problems({ favicon, services: [svc()] })).toContain("favicon must be an image file path, an http(s) URL or a data:image URL");
+  });
+});
+
 describe("Network label", () => {
   it("Default", () => expect(load({ services: [svc()] }).network).toBe("HOME-NET"));
   it("Set", () => expect(load({ network: "GATEWAY", services: [svc()] }).network).toBe("GATEWAY"));
@@ -201,7 +211,7 @@ describe("Internet monitor", () => {
     expect(load({ internet: { monitor: "Cloudflare 1.1.1.1" }, services: [svc()] }).internet).toEqual({ monitor: "Cloudflare 1.1.1.1", label: "INTERNET", warnMs: 100 });
   });
   it("Missing monitor", () => {
-    expect(problems({ internet: { label: "x" }, services: [svc()] })).toContain("internet: needs a `monitor:`");
+    expect(problems({ internet: { label: "x" }, services: [svc()] })).toContain("internet: needs a `monitor:` (the Kuma monitor name) or a `check:` URL");
   });
   it("rejects a non-positive warn_ms", () => {
     expect(problems({ internet: { monitor: "m", warn_ms: -1 }, services: [svc()] })).toContain("warn_ms must be a positive number");
@@ -221,15 +231,16 @@ describe("Config file location and lifetime (getConfig)", () => {
     vi.resetModules();
   });
 
-  it("reads CONFIG_PATH once; an edit needs a restart", async () => {
+  it("reads CONFIG_PATH once and caches it until a reload", async () => {
     const file = path.join(dir, "services.yaml");
     fs.writeFileSync(file, yaml({ title: "FIRST", services: [svc()] }));
     vi.stubEnv("CONFIG_PATH", file);
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const { getConfig } = await import("./config.server");
+    const { getConfig, configStatus } = await import("./config.server");
     expect(getConfig().title).toBe("FIRST");
     fs.writeFileSync(file, yaml({ title: "SECOND", services: [svc()] }));
     expect(getConfig().title).toBe("FIRST");
+    expect(configStatus()).toEqual({ version: 1, error: null });
   });
 
   it("Default path: ./services.yaml", async () => {
@@ -244,6 +255,96 @@ describe("Config file location and lifetime (getConfig)", () => {
     vi.stubEnv("CONFIG_PATH", file);
     const { getConfig } = await import("./config.server");
     expect(() => getConfig()).toThrow(new RegExp(`cannot read ${file}: .*ENOENT`));
+  });
+});
+
+describe("Live reload (watchConfig)", () => {
+  let dir: string;
+  let file: string;
+  let stop: (() => void) | undefined;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "eva-watch-"));
+    file = path.join(dir, "services.yaml");
+    vi.stubEnv("CONFIG_PATH", file);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    stop?.();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+  /** Two checks: one sees the change, the next sees it has settled. */
+  const settle = () => vi.advanceTimersByTime(2_000 * 2);
+
+  async function start(doc: object | string) {
+    fs.writeFileSync(file, typeof doc === "string" ? doc : yaml(doc));
+    const mod = await import("./config.server");
+    const seen: string[] = [];
+    mod.onConfigChange((c) => seen.push(c.title));
+    try {
+      mod.getConfig();
+    } catch {
+      // invalid at start
+    }
+    stop = mod.watchConfig(2_000);
+    return { ...mod, seen };
+  }
+
+  it("Edit without restart: a valid edit replaces the config and bumps the version", async () => {
+    const { getConfig, configStatus, seen } = await start({ title: "FIRST", services: [svc()] });
+    fs.writeFileSync(file, yaml({ title: "SECOND", services: [svc(), svc({ name: "Two" })] }));
+    settle();
+    expect(getConfig().title).toBe("SECOND");
+    expect(configStatus()).toEqual({ version: 2, error: null });
+    expect(seen).toEqual(["FIRST", "SECOND"]);
+  });
+
+  it("does not read a file that is still changing", async () => {
+    const { getConfig } = await start({ title: "FIRST", services: [svc()] });
+    fs.writeFileSync(file, "services:\n  - { name: Half");
+    vi.advanceTimersByTime(2_000);
+    fs.writeFileSync(file, yaml({ title: "DONE", services: [svc()] }));
+    vi.advanceTimersByTime(2_000);
+    expect(getConfig().title).toBe("FIRST");
+    vi.advanceTimersByTime(2_000);
+    expect(getConfig().title).toBe("DONE");
+  });
+
+  it("Invalid edit: keeps the last good config and reports the error until fixed", async () => {
+    const { getConfig, configStatus } = await start({ title: "GOOD", services: [svc()] });
+    fs.writeFileSync(file, yaml({ title: "BAD", services: [svc({ url: "not a url" })] }));
+    settle();
+    expect(getConfig().title).toBe("GOOD");
+    expect(configStatus().version).toBe(1);
+    expect(configStatus().error).toContain("services.yaml has 1 problem");
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("keeping the last good config"));
+    fs.writeFileSync(file, yaml({ title: "FIXED", services: [svc()] }));
+    settle();
+    expect(getConfig().title).toBe("FIXED");
+    expect(configStatus()).toEqual({ version: 2, error: null });
+  });
+
+  it("Invalid at start: fixing the file brings the config up", async () => {
+    const { getConfig, configStatus } = await start("title: x\n");
+    expect(() => getConfig()).toThrow("services.yaml must contain a top-level `services:` list");
+    expect(configStatus().version).toBe(0);
+    fs.writeFileSync(file, yaml({ title: "UP", services: [svc()] }));
+    settle();
+    expect(getConfig().title).toBe("UP");
+  });
+
+  it("Favicon edit: a change to the favicon file reloads", async () => {
+    const icon = path.join(dir, "favicon.svg");
+    fs.writeFileSync(icon, "<svg xmlns='http://www.w3.org/2000/svg'/>");
+    const { configStatus, seen } = await start({ title: "ICON", favicon: "favicon.svg", services: [svc()] });
+    fs.writeFileSync(icon, "<svg xmlns='http://www.w3.org/2000/svg'><rect width='1' height='1'/></svg>");
+    settle();
+    expect(configStatus().version).toBe(2);
+    expect(seen).toEqual(["ICON", "ICON"]);
   });
 });
 
@@ -272,4 +373,38 @@ describe("Glances login", () => {
     const cfg = withHost({ glances_password_env: "P" }, { P: "x" });
     expect(JSON.stringify(cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })))).not.toMatch(/Basic/);
   });
+});
+
+describe("URL checks (dashboard-config: check)", () => {
+  it("Check own URL", () => {
+    const cfg = load({ services: [svc({ name: "Collage", url: "https://example.github.io/app/", check: "url" })] });
+    expect(cfg.services[0]).toMatchObject({ monitor: "check:service:Collage", monitorExplicit: false });
+    expect(cfg.checks).toEqual([{ ref: "check:service:Collage", name: "Collage", group: svc().group.toUpperCase(), url: "https://example.github.io/app/" }]);
+  });
+  it("Check another URL, also on a copy tile", () => {
+    const cfg = load({ services: [{ name: "Game", icon: "mdi-skull", description: "d", group: "G", copy: "1.2.3.4:1", check: "http://1.2.3.4:8080/" }] });
+    expect(cfg.checks[0]).toMatchObject({ ref: "check:service:Game", url: "http://1.2.3.4:8080/" });
+  });
+  it("Check on a copy tile without a URL", () => {
+    expect(problems({ services: [{ name: "Game", icon: "mdi-skull", description: "d", group: "G", copy: "x", check: "url" }] })).toContain("a copy tile needs a check URL");
+  });
+  it("Both monitor and check", () => {
+    expect(problems({ services: [svc({ monitor: "Foo", check: "url" })] })).toContain("set monitor or check, not both");
+    expect(problems({ hosts: [{ name: "r", monitor: false, check: "https://r.lan" }], services: [svc()] })).toContain("set monitor or check, not both");
+    expect(problems({ internet: { monitor: "m", check: "https://1.1.1.1" }, services: [svc()] })).toContain("set monitor or check, not both");
+  });
+  it("Router checked by URL", () => {
+    const cfg = load({ hosts: [{ name: "router", kind: "router", check: "https://192.168.1.1:8443" }], services: [svc()] });
+    expect(cfg.hosts[0].monitor).toBe("check:host:router");
+    expect(cfg.checks).toEqual([{ ref: "check:host:router", name: "router", group: "MACHINES", url: "https://192.168.1.1:8443" }]);
+  });
+  it("Invalid host check", () => {
+    expect(problems({ hosts: [{ name: "r", check: "router.lan" }], services: [svc()] })).toContain("hosts[0] (r): check must be an absolute http(s) URL");
+  });
+  it("Internet checked by URL", () => {
+    const cfg = load({ internet: { check: "https://1.1.1.1", label: "1.1.1.1" }, services: [svc()] });
+    expect(cfg.internet).toEqual({ monitor: "check:internet", label: "1.1.1.1", warnMs: 100 });
+    expect(cfg.checks).toEqual([{ ref: "check:internet", name: "1.1.1.1", group: "NETWORK", url: "https://1.1.1.1" }]);
+  });
+  it("no checks by default", () => expect(load({ services: [svc()] }).checks).toEqual([]));
 });

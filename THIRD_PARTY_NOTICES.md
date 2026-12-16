@@ -48,4 +48,4 @@ The page loads Archivo, Barlow Condensed, Courier Prime, Geist, Geist Mono, Leag
 
 ## npm dependencies
 
-Runtime dependencies installed from npm, including those in the container image, are under MIT, ISC, BSD-3-Clause, Apache-2.0, CC0-1.0 or Unlicense, all compatible with GPLv3. Each package's license is in its folder under `node_modules/`.
+Runtime dependencies installed from npm, including those in the container image, are under MIT, ISC, BSD-3-Clause, Apache-2.0, MPL-2.0 (`@resvg/resvg-js`, which draws the home-screen icon), CC0-1.0 or Unlicense, all compatible with GPLv3. Each package's license is in its folder under `node_modules/`.

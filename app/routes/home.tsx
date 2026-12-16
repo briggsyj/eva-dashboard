@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRevalidator } from "react-router";
 import type { Route } from "./+types/home";
 import { EvaShell } from "~/components/evangelion/shell";
 import { EvaConnectors, CONNECTORS_ORDER } from "~/components/evangelion/connectors";
@@ -10,8 +11,8 @@ import { EvaStatTile } from "~/components/evangelion/sync/stat-tile";
 import { Icon } from "~/components/Icon";
 import { summarise } from "~/lib/status";
 import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
-import { getConfig } from "~/server/config.server";
-import { getStatus } from "~/server/kuma.server";
+import { configStatus, getConfig } from "~/server/config.server";
+import { getStatus } from "~/server/status.server";
 import { getSystem } from "~/server/glances.server";
 import { warmIcons } from "~/server/icons.server";
 import { SystemSection } from "~/components/SystemSection";
@@ -32,6 +33,8 @@ export async function loader() {
     groups: cfg.groups,
     status: await getStatus(),
     pollMs: Number(process.env.POLL_HEARTBEAT_MS ?? 30_000),
+    configVersion: configStatus().version,
+    configError: configStatus().error,
   };
 }
 
@@ -60,7 +63,7 @@ function useMounted() {
 }
 
 /** Polls /api/status; pauses while the tab is hidden and refreshes when it comes back. */
-function usePoll<T>(url: string, initial: T, intervalMs: number) {
+function usePoll<T>(url: string, initial: T, intervalMs: number, onResponse?: (res: Response) => void) {
   const [data, setData] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [nextAt, setNextAt] = useState<number | null>(null);
@@ -71,13 +74,14 @@ function usePoll<T>(url: string, initial: T, intervalMs: number) {
     try {
       const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onResponse?.(res);
       setData((await res.json()) as T);
       setFailed(false);
     } catch {
       setFailed(true); // keep showing the last good data
     }
     setNextAt(Date.now() + intervalMs);
-  }, [url, intervalMs]);
+  }, [url, intervalMs, onResponse]);
 
   useEffect(() => {
     setNextAt(Date.now() + intervalMs);
@@ -93,6 +97,27 @@ function usePoll<T>(url: string, initial: T, intervalMs: number) {
   }, [load, intervalMs]);
 
   return { data, failed, nextAt };
+}
+
+/**
+ * Live reload: the status poll says which services.yaml version the server runs. When it differs from the one
+ * this page was drawn with, reload the page's data (tiles, map, title) in place. Also tracks an error in the
+ * file on disk, shown while the server keeps the last good config.
+ */
+function useConfigReload(version: number, initialError: string | null) {
+  const revalidator = useRevalidator();
+  const [error, setError] = useState(initialError);
+  const latest = useRef({ version, revalidator });
+  latest.current = { version, revalidator };
+  const onResponse = useCallback((res: Response) => {
+    const raw = res.headers.get("x-config-error");
+    setError(raw ? decodeURIComponent(raw) : null);
+    const v = Number(res.headers.get("x-config-version"));
+    const { version: shown, revalidator: r } = latest.current;
+    if (v && v !== shown && r.state === "idle") void r.revalidate();
+  }, []);
+  useEffect(() => setError(initialError), [initialError]);
+  return { error, onResponse };
 }
 
 function Clock({ nextAt }: { nextAt: number | null }) {
@@ -118,7 +143,7 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
       <div className="eu-alert-rail" aria-hidden />
       <div className="eu-alert-body">
         <div className="eu-alert-head"><span className="eu-alert-title">{n.title.toUpperCase()}</span></div>
-        {n.content && <p className="eu-alert-desc">{n.content}</p>}
+        {n.content && <p className="eu-alert-desc" style={{ whiteSpace: "pre-line" }}>{n.content}</p>}
       </div>
     </div>
   );
@@ -180,16 +205,17 @@ function Quicklink({ it }: { it: Item }) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { title, network, site, services, groups, internet, hosts, system: systemInitial, systemMs, status: initial, pollMs } = loaderData;
-  const { data: status, failed, nextAt } = usePoll<StatusPayload>("/api/status", initial, pollMs);
+  const configError = useConfigReload(loaderData.configVersion, loaderData.configError);
+  const { data: status, failed, nextAt } = usePoll<StatusPayload>("/api/status", initial, pollMs, configError.onResponse);
   const { data: system } = usePoll<SystemPayload>("/api/system", systemInitial, systemMs);
   const mounted = useMounted();
   const stale = !status.ok || failed;
 
-  const byName = useMemo(() => new Map(status.monitors.map((m) => [m.name, m])), [status.monitors]);
+  const byName = useMemo(() => new Map(status.monitors.map((m) => [m.ref, m])), [status.monitors]);
   const matched = new Set<string>();
   const items: Item[] = services.map((s: ServiceView) => {
     const m = s.monitor ? byName.get(s.monitor) : undefined;
-    if (m) matched.add(m.name);
+    if (m) matched.add(m.ref);
     return {
       key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
@@ -201,10 +227,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     return m ? [{ label: s.name, m }] : [];
   });
   const net = internet ? byName.get(internet.monitor) : undefined;
-  if (net) matched.add(net.name); // shown in the internet panel, not as an unlisted service
+  if (net) matched.add(net.ref); // shown in the internet panel, not as an unlisted service
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
-    .filter((m: MonitorView) => !matched.has(m.name))
+    .filter((m: MonitorView) => !matched.has(m.ref) && !m.ref.startsWith("check:"))
     .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status, plannedDown: m.status === 3 && m.lastBeat === 0 }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
@@ -267,6 +293,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </header>
 
+        {configError.error && (
+          <Notice
+            variant="warning"
+            n={{ title: "services.yaml has errors · running the last good config", content: configError.error, style: "warning" }}
+          />
+        )}
         {stale && (
           <Notice
             variant="warning"
@@ -352,7 +384,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
         <footer className="foot">
           <span>SOURCE · UPTIME KUMA · GLANCES</span>
-          <span>EDIT services.yaml · RESTART TO APPLY</span>
+          <span>EDIT services.yaml · APPLIES LIVE</span>
         </footer>
       </div>
     </EvaShell>

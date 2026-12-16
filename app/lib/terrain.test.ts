@@ -3,7 +3,7 @@ import { buildHills, ceilingOf, recentMedian, sampleHills } from "./terrain";
 import type { BeatStatus, MonitorView } from "./types";
 
 const mon = (status: BeatStatus, pings: (number | null)[]): MonitorView => ({
-  id: 0, name: "x", group: "G", status, ping: pings.at(-1) ?? null, uptime24: 1, beats: [], pings, message: "",
+  id: 0, ref: "x", name: "x", group: "G", status, ping: pings.at(-1) ?? null, uptime24: 1, beats: [], pings, message: "",
 });
 
 describe("recentMedian", () => {

@@ -4,36 +4,42 @@ The [README](../README.md#configure) covers what most setups need. This page has
 
 ## Environment variables
 
-Set these in `.env` next to `docker-compose.yml`. Only `KUMA_URL` is required.
+Set these in `.env` next to `docker-compose.yml`. All are optional; compose passes every variable in `.env` to the app.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL (required in compose) |
+| `KUMA_URL` | none | Uptime Kuma base URL. Unset: no Kuma, status comes from URL checks only |
 | `STATUS_SLUG` | `home` | Status page slug |
 | `CONFIG_PATH` | `./services.yaml` (image: `/config/services.yaml`) | Config file |
+| `EVA_PORT` | `8088` | Port on the Docker host (compose only) |
 | `PORT` | `3000` (image: `8088`) | HTTP port |
 | `TZ` | `UTC` | Time zone |
 | `EVA_TAG` | `latest` | Image tag compose pulls: `latest` (newest release), a version, `edge` (main) or a branch |
 | `POLL_HEARTBEAT_MS` | `30000` | How often open pages refresh status |
 | `POLL_SYSTEM_MS` | `10000` | How often open pages refresh machine metrics |
 | `POLL_PAGE_MS` | `300000` | How often the server re-reads the status page's monitor list |
+| `CHECK_INTERVAL_MS` | `60000` | How often the server runs the URL checks |
+| `CONFIG_WATCH_MS` | `2000` | How often the server looks for changes to `services.yaml` and the favicon file |
 | `SYSTEM_SAMPLE_MS` | `10000` | CPU history sample interval |
 | `ICON_CACHE_DIR` | OS temp dir + `/eva-dashboard-icons` | Where downloaded `sh-`/`hl-` icons are kept; mount a volume here to keep them when the container is re-created |
 
 ## services.yaml
 
-The file is read once when the container starts. After an edit, run `docker compose restart`. If the file has a mistake, the page shows an error and `docker compose logs dashboard` lists every problem at once.
+Edits apply live, with no restart: see [Live reload](#live-reload). If the file has a mistake, the page says so and `docker compose logs dashboard` lists every problem at once.
 
 ### Top level
 
 | Key | Required | |
 | --- | --- | --- |
 | `title` | no | Page title, e.g. `HOME // STATUS` |
-| `internet` | no | `monitor` (a Kuma ping monitor on the status page), `label` and `warn_ms`; drives the latency panel |
+| `internet` | no | `monitor` (a Kuma ping monitor on the status page) or `check` (a URL, e.g. `https://1.1.1.1`), plus `label` and `warn_ms`; drives the latency panel. An HTTPS check takes longer than a ping, so allow about 200 ms |
 | `site` | no | Name on the hero nameplate (default: the `title`) |
+| `favicon` | no | Browser-tab and phone home-screen icon (default: an orange hexagon). Either an image file (`.svg`, `.png`, `.jpg` or `.ico`) next to `services.yaml`, e.g. `favicon: favicon.svg`, mounted into the container (see below), or an `http(s)://` or `data:image/…` URL. An SVG is turned into a PNG for the home screen |
 | `network` | no | Label of the map's centre node (default `HOME-NET`) |
 | `hosts` | no | Machines shown on the map, see below |
 | `services` | yes | Quicklinks, see below |
+
+To use an icon file, put it in the `config/` folder next to `services.yaml`; compose mounts the whole folder at `/config`.
 
 ### services
 
@@ -45,6 +51,7 @@ The file is read once when the container starts. After an edit, run `docker comp
 | `group` | yes | Tiles are grouped by this, in the order groups first appear |
 | `url` | yes | `http://` or `https://` |
 | `monitor` | no | The Kuma monitor's name if it differs from `name`, or `false` for a link with no status light. Names must match exactly |
+| `check` | no | Check a URL instead of Kuma: `url` for the tile's own `url`, or an `http(s)://` address. Not with `monitor`. See [URL checks](#url-checks) |
 
 Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
 
@@ -57,6 +64,7 @@ Kuma monitors on the status page that no service refers to appear under **UNLIST
 | `glances_password_env` | none | Name of the environment variable (in `.env`) that holds the Glances password, when Glances runs with `--password`. See [Glances login](#glances-login) |
 | `glances_user` | `glances` | Glances user name, with `glances_password_env` |
 | `monitor` | the name | Kuma monitor that says whether the machine is reachable |
+| `check` | none | An `http(s)://` address to check instead of Kuma, e.g. the router's login page. Not with `monitor` |
 | `disk` | `/` | Mount point to report |
 | `interface` | the busiest | Network interface to report |
 | `link_mbit` | `1000` | Link speed, for the network gauge |
@@ -81,6 +89,35 @@ Use each machine's LAN address for `glances`, including the machine that runs th
 
 `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached in `ICON_CACHE_DIR`, so phones and laptops never fetch them from the internet. The machine running the dashboard needs internet access for that first download. An unknown name is logged and shown as a placeholder.
 
+## URL checks
+
+`check:` makes the dashboard's server request a URL itself, instead of reading a Kuma monitor. It works on services (`check: url` for the tile's own address, or `check: "https://…"`), machines and the `internet:` block.
+
+- Every `CHECK_INTERVAL_MS` (default one minute) the server sends a GET, with an 8 second timeout, and does not follow redirects.
+- Any HTTP answer below 500 is **up**: a login page (401, 403) or a redirect counts. A 5xx answer, a timeout or no connection is a failure.
+- One failure shows **PENDING**, two in a row **DOWN**, as Kuma does with retries.
+- TLS certificates are not checked, so routers with self-signed certificates work. Only the status code is read.
+- The last 100 results are kept in memory for the ping, uptime and history bars; they start afresh when the container restarts.
+
+```yaml
+internet: { check: "https://1.1.1.1", label: 1.1.1.1, warn_ms: 200 }
+hosts:
+  - { name: router, kind: router, check: "https://192.168.1.1:8443" }
+services:
+  - { name: Wiki, icon: mdi-book-open-variant, description: Hosted wiki, group: Infra, url: "https://example.github.io/wiki/", check: url }
+```
+
+## Live reload
+
+The dashboard watches `services.yaml`, and the `favicon:` file if it names one, like Caddy with `--watch`. Save the file and the server loads it within a few seconds; open tabs update by themselves at their next status poll (every 30 s by default, `POLL_HEARTBEAT_MS`).
+
+- A new file is checked before it is used. If it has mistakes, the dashboard keeps running the last good config, logs every problem, and shows a "services.yaml has errors" notice until you fix the file.
+- If the file is broken when the container starts, the page shows the error and tries again every 30 s; fixing the file brings it up, no restart needed.
+- Changes to machines restart the Glances sampling, and a new favicon is picked up by the tab without clearing the browser cache.
+- The check runs every 2 s (`CONFIG_WATCH_MS` sets another interval in milliseconds).
+
+Mount the folder that holds `services.yaml`, not the file on its own. Many editors (vim, VS Code, most GUI editors) save by writing a new file and renaming it over the old one, and a single-file bind mount keeps showing the container the old file until a restart. A folder mount such as `./config:/config:ro` sees every save.
+
 ## Glances login
 
 When Glances runs with `--password`, it answers HTTP 401 without a login and the dashboard reports that machine with no metrics and the error. To log in (HTTP Basic, Glances 4 and 5):
@@ -97,7 +134,7 @@ When Glances runs with `--password`, it answers HTTP 401 without a login and the
    - { name: server-1, glances: "http://192.168.1.10:61208", glances_password_env: GLANCES_PASSWORD_SERVER1 }
    ```
 
-3. `docker compose up -d` to load the new `.env`, then `docker compose exec dashboard npm run check:kuma` should say `Glances REST API v5, logged in`.
+3. `docker compose up -d` to load the new `.env`, then `docker compose exec dashboard npm run check` should say `Glances REST API v5, logged in`.
 
 If the variable is not set, the dashboard does not start and says which variable is missing. The password never reaches the browser. Over plain `http://` it crosses your LAN readable, as Glances' own web UI does.
 
@@ -115,7 +152,7 @@ Then set that machine's `disk:` to the same path in `services.yaml`. In a browse
 
 ## The setup check
 
-`docker compose exec dashboard npm run check:kuma` loads `services.yaml`, reads the status page and every machine's Glances, and reports everything the dashboard would get wrong. It only reads, and exits 0 when all is well, 1 otherwise.
+`docker compose exec dashboard npm run check` (or its old name `check:kuma`) loads `services.yaml`, reads the status page, runs each URL check once, reads every machine's Glances, and reports everything the dashboard would get wrong. It only reads, and exits 0 when all is well, 1 otherwise.
 
 ```text
 == Monitor names (services.yaml vs status page)

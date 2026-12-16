@@ -21,7 +21,7 @@ export interface ServiceView {
   iconPath: string | null;
   /** same-origin URL of a fetched icon, e.g. /icons/hl/prowlarr; null for bundled icons */
   iconSrc: string | null;
-  /** Kuma monitor name to look up; null when monitoring is switched off for this service. */
+  /** status key to look up (a Kuma monitor name, or a URL check's ref); null when there is no status lamp. */
   monitor: string | null;
   /** true when the YAML names the monitor itself, so a miss is worth flagging. */
   monitorExplicit: boolean;
@@ -30,7 +30,7 @@ export interface ServiceView {
 /** A machine from `hosts:` as the browser sees it (no Glances URL). */
 export interface HostView {
   name: string;
-  /** Kuma ping/TCP monitor that tells whether the machine is reachable */
+  /** status key (Kuma ping/TCP monitor name, or a URL check's ref) that tells whether the machine is reachable */
   monitor: string | null;
   hasGlances: boolean;
   /** hosts with the same group are drawn as one cluster on the map */
@@ -67,6 +67,8 @@ export interface SystemPayload {
 
 export interface MonitorView {
   id: number;
+  /** look-up key: a Kuma monitor's name, or check:<kind>:<name> for a URL check (see url-check.ts) */
+  ref: string;
   name: string;
   group: string;
   status: BeatStatus;

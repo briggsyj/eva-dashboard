@@ -20,7 +20,7 @@ export function Terrain({ services, monitors, stale }: { services: ServiceView[]
   useEffect(() => setMounted(true), []);
 
   const hills = useMemo(() => {
-    const byName = new Map(monitors.map((m) => [m.name, m]));
+    const byName = new Map(monitors.map((m) => [m.ref, m]));
     return buildHills(services.flatMap((s) => {
       const m = s.monitor ? byName.get(s.monitor) : undefined;
       return m ? [{ label: s.name, group: s.group, m }] : [];

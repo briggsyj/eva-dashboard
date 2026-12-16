@@ -31,7 +31,7 @@ export function SystemSection({
   services: { label: string; m: MonitorView }[];
   internet: { monitor: MonitorView | undefined; label: string; warnMs: number } | null;
 }) {
-  const byName = new Map(monitors.map((m) => [m.name, m]));
+  const byName = new Map(monitors.map((m) => [m.ref, m]));
   const reading = new Map(system.hosts.map((r) => [r.name, r]));
   // a machine's Kuma monitor decides its state; without one on the status page, Glances answering (or not) does
   const hostStatus = (h: HostView): BeatStatus | undefined => {
