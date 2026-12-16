@@ -33,7 +33,7 @@ export interface DashboardConfig {
   network: string;
   /** name on the hero nameplate, default the title */
   site: string;
-  /** browser-tab and home-screen icon: an http(s) or data:image URL; null = the built-in icon */
+  /** browser-tab and home-screen icon: an image file (path relative to services.yaml's folder), an http(s) URL or a data:image URL; null = the built-in icon */
   favicon: string | null;
   internet: InternetConfig | null;
   services: ServiceView[];
@@ -193,22 +193,25 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   }
 
   const favicon = asText(root.favicon) || null;
-  if (favicon && !isFaviconUrl(favicon)) errors.push(`favicon must be an http(s) or data:image URL, got "${favicon.slice(0, 60)}"`);
+  if (favicon && !faviconKind(favicon)) errors.push(`favicon must be an image file path, an http(s) URL or a data:image URL, got "${favicon.slice(0, 60)}"`);
 
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
   const title = asText(root.title) || "HOME // STATUS";
   return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
 }
 
-/** favicon: must be an absolute http(s) URL or a data:image/... URL */
-export function isFaviconUrl(v: string): boolean {
-  if (/^data:image\/[a-z0-9.+-]+[;,]/i.test(v)) return true;
-  try {
-    const u = new URL(v);
-    return u.protocol === "http:" || u.protocol === "https:";
-  } catch {
-    return false;
+/** What a `favicon:` value is: a data:image URL, an http(s) URL, a file path, or null when it is none of these. */
+export function faviconKind(v: string): "data" | "url" | "file" | null {
+  if (/^data:/i.test(v)) return /^data:image\/[a-z0-9.+-]+[;,]/i.test(v) ? "data" : null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+    try {
+      const u = new URL(v);
+      return u.protocol === "http:" || u.protocol === "https:" ? "url" : null;
+    } catch {
+      return null;
+    }
   }
+  return /\.(svg|png|jpe?g|ico)$/i.test(v) ? "file" : null;
 }
 
 let cached: DashboardConfig | null = null;

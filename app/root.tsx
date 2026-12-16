@@ -1,5 +1,5 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
-import { getConfig } from "~/server/config.server";
+import { faviconKind, getConfig } from "~/server/config.server";
 import type { Route } from "./+types/root";
 import "./fonts.css";
 import "./app.css";
@@ -13,10 +13,11 @@ export const links: Route.LinksFunction = () => [
   },
 ];
 
-/** The icon set by `favicon:` in services.yaml, or null for the built-in one. */
+/** Where the browser finds the icon: `favicon:` from services.yaml (a file is served at /favicon), or null for the built-in one. */
 export function loader() {
   try {
-    return { favicon: getConfig().favicon };
+    const favicon = getConfig().favicon;
+    return { favicon: favicon && faviconKind(favicon) === "file" ? "/favicon" : favicon };
   } catch {
     return { favicon: null }; // the home route reports the broken config
   }

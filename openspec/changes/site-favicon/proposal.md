@@ -6,7 +6,7 @@ The dashboard sets no favicon, so browser tabs and phone home-screen shortcuts s
 
 ## What Changes
 
-- New optional top-level `favicon:` in `services.yaml`: a URL (http(s) or `data:`) for the browser-tab icon.
+- New optional top-level `favicon:` in `services.yaml`: an image file mounted next to `services.yaml` and served by the dashboard, or a URL (http(s) or `data:`), for the browser-tab icon.
 - The same icon is offered as the phone home-screen icon (`apple-touch-icon`, PNG). An SVG favicon is converted to PNG on the server.
 - Without `favicon:`, the dashboard uses a built-in neutral icon: an orange EVA hexagon on black.
 
@@ -28,3 +28,4 @@ The dashboard sets no favicon, so browser tabs and phone home-screen shortcuts s
 3. How is the icon set: file path, URL, or icon-set name? **URL only** (16 Dec).
 4. Neutral default: orange EVA hexagon on black? **Yes** (16 Dec).
 5. Also use it as the phone home-screen icon? **Yes** (16 Dec).
+6. Later the same day John asked for a static file path too, so the duck lives as a file on his server and only the default is in the repo. **Added: file paths, relative to the services.yaml folder.**

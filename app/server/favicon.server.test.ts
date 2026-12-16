@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_FAVICON_SVG, getTouchIcon, readImage, resetTouchIconCache, toTouchIcon } from "./favicon.server";
+import { DEFAULT_FAVICON_SVG, faviconFile, getFaviconFile, getTouchIcon, readImage, resetTouchIconCache, toTouchIcon } from "./favicon.server";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#e31c18"/></svg>`;
 const pngSize = (b: Uint8Array) => {
@@ -9,7 +12,38 @@ const pngSize = (b: Uint8Array) => {
 const isPng = (b: Uint8Array) => b[0] === 0x89 && b[1] === 0x50;
 const fetchOk = (body: string) => vi.fn(async () => new Response(body)) as unknown as typeof fetch;
 
-afterEach(() => resetTouchIconCache());
+afterEach(() => {
+  resetTouchIconCache();
+  vi.unstubAllEnvs();
+});
+
+describe("Favicon file", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "favicon-"));
+  fs.writeFileSync(path.join(dir, "duck.svg"), SVG);
+  fs.writeFileSync(path.join(dir, "notes.png"), "not an image");
+
+  it("is relative to the services.yaml folder", () => expect(faviconFile("duck.svg", "/config/services.yaml")).toBe("/config/duck.svg"));
+
+  it("File favicon: served with its type", async () => {
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "services.yaml"));
+    const icon = await getFaviconFile("duck.svg");
+    expect(icon?.type).toBe("image/svg+xml");
+    expect(Buffer.from(icon!.body).toString()).toBe(SVG);
+  });
+
+  it("File favicon on a phone: a 180x180 PNG", async () => {
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "services.yaml"));
+    const { icon, fallback } = await getTouchIcon("duck.svg");
+    expect(fallback).toBe(false);
+    expect(pngSize(icon.body)).toEqual([180, 180]);
+  });
+
+  it.each(["missing.svg", "notes.png"])("Missing or not an image: %s", async (f) => {
+    vi.stubEnv("CONFIG_PATH", path.join(dir, "services.yaml"));
+    expect(await getFaviconFile(f)).toBeNull();
+    expect((await getTouchIcon(f)).fallback).toBe(true);
+  });
+});
 
 describe("Home-screen icon", () => {
   it("SVG favicon on a phone: a 180x180 PNG", async () => {

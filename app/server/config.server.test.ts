@@ -195,8 +195,9 @@ describe("Site favicon", () => {
   it("Default", () => expect(load({ services: [svc()] }).favicon).toBeNull());
   it("Custom icon", () => expect(load({ favicon: "https://example.lan/duck.svg", services: [svc()] }).favicon).toBe("https://example.lan/duck.svg"));
   it("Data URL", () => expect(load({ favicon: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", services: [svc()] }).favicon).toMatch(/^data:image/));
-  it.each(["duck.svg", "ftp://x/duck.svg", "data:text/html,<b>"])("Invalid value: %s", (favicon) => {
-    expect(problems({ favicon, services: [svc()] })).toContain("favicon must be an http(s) or data:image URL");
+  it.each(["duck.svg", "icons/duck.png", "/config/duck.ico"])("File path: %s", (favicon) => expect(load({ favicon, services: [svc()] }).favicon).toBe(favicon));
+  it.each(["duck.txt", "ftp://x/duck.svg", "data:text/html,<b>"])("Invalid value: %s", (favicon) => {
+    expect(problems({ favicon, services: [svc()] })).toContain("favicon must be an image file path, an http(s) URL or a data:image URL");
   });
 });
 

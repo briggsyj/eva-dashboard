@@ -1,4 +1,7 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
+import { faviconKind } from "./config.server";
 
 /** Built-in icon: an orange hexagon on black, used when services.yaml sets no `favicon:`. */
 export const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -25,6 +28,22 @@ export function svgToPng(svg: string | Uint8Array): Uint8Array<ArrayBuffer> {
   return bytes(r.render().asPng());
 }
 
+const isIco = (b: Uint8Array) => b.length > 4 && b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0;
+
+/** Content type of an icon file, from its first bytes; null if it is not an image the dashboard serves. */
+export function imageType(b: Uint8Array): string | null {
+  if (isPng(b)) return "image/png";
+  if (isJpeg(b)) return "image/jpeg";
+  if (isIco(b)) return "image/x-icon";
+  if (looksSvg(b)) return "image/svg+xml";
+  return null;
+}
+
+/** A file path in `favicon:` is relative to the folder holding services.yaml (/config in the image). */
+export function faviconFile(favicon: string, configPath = process.env.CONFIG_PATH ?? "./services.yaml"): string {
+  return path.resolve(path.dirname(configPath), favicon);
+}
+
 const isPng = (b: Uint8Array) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
 const isJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 const looksSvg = (b: Uint8Array) => /<svg[\s>]/i.test(Buffer.from(b.subarray(0, 4096)).toString("utf8"));
@@ -37,8 +56,13 @@ export function toTouchIcon(body: Uint8Array): ImageFile | null {
   return null;
 }
 
-/** Read a data: URL or fetch an http(s) URL, at most MAX_BYTES. */
+/** Read a data: URL, a file or an http(s) URL, at most MAX_BYTES. */
 export async function readImage(url: string, fetchImpl: typeof fetch = fetch): Promise<Uint8Array | null> {
+  if (faviconKind(url) === "file") {
+    const file = faviconFile(url);
+    if ((await fs.stat(file)).size > MAX_BYTES) return null;
+    return new Uint8Array(await fs.readFile(file));
+  }
   if (url.startsWith("data:")) {
     const comma = url.indexOf(",");
     if (comma < 0) return null;
@@ -51,6 +75,24 @@ export async function readImage(url: string, fetchImpl: typeof fetch = fetch): P
   if (!res.ok) return null;
   const body = new Uint8Array(await res.arrayBuffer());
   return body.length <= MAX_BYTES ? body : null;
+}
+
+let siteIcon: { favicon: string; icon: ImageFile | null } | null = null;
+
+/** The favicon file named in services.yaml, read once; null if it is missing or not an image. */
+export async function getFaviconFile(favicon: string): Promise<ImageFile | null> {
+  if (siteIcon?.favicon === favicon) return siteIcon.icon;
+  let icon: ImageFile | null = null;
+  try {
+    const body = await readImage(favicon);
+    const type = body && imageType(body);
+    if (body && type) icon = { type, body: bytes(body) };
+    else console.warn(`[favicon] ${faviconFile(favicon)} is not an SVG, PNG, JPEG or ICO image (or is over 512 KB); using the built-in icon`);
+  } catch (e) {
+    console.warn(`[favicon] cannot read ${faviconFile(favicon)}: ${e instanceof Error ? e.message : e}; using the built-in icon`);
+  }
+  siteIcon = { favicon, icon };
+  return icon;
 }
 
 let defaultPng: ImageFile | null = null;
@@ -84,5 +126,6 @@ export async function getTouchIcon(favicon: string | null, fetchImpl: typeof fet
 /** For tests. */
 export function resetTouchIconCache() {
   cached = null;
+  siteIcon = null;
   failed = null;
 }

@@ -31,10 +31,18 @@ The file is read once when the container starts. After an edit, run `docker comp
 | `title` | no | Page title, e.g. `HOME // STATUS` |
 | `internet` | no | `monitor` (a Kuma ping monitor on the status page), `label` and `warn_ms`; drives the latency panel |
 | `site` | no | Name on the hero nameplate (default: the `title`) |
-| `favicon` | no | Browser-tab and phone home-screen icon: an `http(s)://` URL or a `data:image/…` URL (default: an orange hexagon). An SVG is turned into a PNG for the home screen. A `data:` URL needs no hosting, e.g. `favicon: "data:image/svg+xml;base64,…"` (make one with `base64 -w0 icon.svg`) |
+| `favicon` | no | Browser-tab and phone home-screen icon (default: an orange hexagon). Either an image file (`.svg`, `.png`, `.jpg` or `.ico`) next to `services.yaml`, e.g. `favicon: favicon.svg`, mounted into the container (see below), or an `http(s)://` or `data:image/…` URL. An SVG is turned into a PNG for the home screen |
 | `network` | no | Label of the map's centre node (default `HOME-NET`) |
 | `hosts` | no | Machines shown on the map, see below |
 | `services` | yes | Quicklinks, see below |
+
+To use an icon file, mount it next to `services.yaml` in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      - ./services.yaml:/config/services.yaml:ro
+      - ./favicon.svg:/config/favicon.svg:ro
+```
 
 ### services
 
