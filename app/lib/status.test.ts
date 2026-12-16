@@ -8,7 +8,8 @@ const mon = (name: string, status: BeatStatus, o: Partial<MonitorView> = {}): Mo
 
 describe("status-dashboard: Overall state", () => {
   it("One down, one pending: down", () => expect(overallOf([1, 0, 2])).toBe("down"));
-  it("pending without down: degraded", () => expect(overallOf([1, 2, 1])).toBe("degraded"));
+  it("pending without down: pending", () => expect(overallOf([1, 2, 3])).toBe("pending"));
+  it("standby only: standby", () => expect(overallOf([1, 3])).toBe("standby"));
   it("all up: nominal", () => expect(overallOf([1, 1])).toBe("nominal"));
   it("no monitors: nominal", () => expect(overallOf([])).toBe("nominal"));
 });

@@ -173,6 +173,11 @@ describe("Machines", () => {
   });
 });
 
+describe("Site name", () => {
+  it("defaults to the title", () => expect(load({ title: "LAB // STATUS", services: [svc()] }).site).toBe("LAB // STATUS"));
+  it("Set", () => expect(load({ site: "THE LAB", network: "INTERNET", services: [svc()] })).toMatchObject({ site: "THE LAB", network: "INTERNET" }));
+});
+
 describe("Network label", () => {
   it("Default", () => expect(load({ services: [svc()] }).network).toBe("HOME-NET"));
   it("Set", () => expect(load({ network: "GATEWAY", services: [svc()] }).network).toBe("GATEWAY"));

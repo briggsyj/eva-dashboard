@@ -19,6 +19,7 @@ internet:
 # a VPN that also reaches the storage box and the Pi,
 # and status-only devices without Glances.
 network: GATEWAY
+site: HOME LAB
 hosts:
   - { name: switch, kind: switch }
   - { name: pve-1, kind: server, glances: "http://127.0.0.1:61208", via: switch }

@@ -8,7 +8,7 @@ context: |
   services.yaml is read once at container start; changes need a restart, not a rebuild.
   Stack is React Router v7 framework mode (SSR); not Next.js, not a separate API server.
   UI uses EVA-UI components copied into app/components/evangelion (original theme); avoid ones needing @ui-sdk/react.
-  Kuma's maintenance state is shown as up; there is no maintenance UI.
+  Kuma's maintenance state, and a monitor silent for 10 minutes (paused: the public API has no paused flag), are shown as standby.
 
 rules:
   proposal:

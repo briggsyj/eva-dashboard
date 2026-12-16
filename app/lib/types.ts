@@ -1,7 +1,12 @@
-/** Kuma heartbeat status: 0 down, 1 up, 2 pending. (Kuma's 3 = maintenance is read as up: this app has no maintenance UI.) */
-export type BeatStatus = 0 | 1 | 2;
+/**
+ * Monitor state: 0 down, 1 up, 2 pending (Kuma retrying, or no heartbeat yet), 3 standby: Kuma's
+ * maintenance, or a monitor with no heartbeat for a while, which is how a paused monitor looks on
+ * the public status page (it has no paused flag).
+ */
+export type BeatStatus = 0 | 1 | 2 | 3;
 
-export type Overall = "nominal" | "degraded" | "down";
+/** Precedence: down > pending > standby > nominal. */
+export type Overall = "nominal" | "standby" | "pending" | "down";
 
 /** One service from services.yaml, resolved and safe to send to the browser. */
 export interface ServiceView {

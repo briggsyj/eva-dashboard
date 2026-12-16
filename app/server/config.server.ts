@@ -29,8 +29,10 @@ export interface HostConfig extends HostView {
 export interface DashboardConfig {
   hosts: HostConfig[];
   title: string;
-  /** label of the map's centre node and the hero nameplate */
+  /** label of the map's centre node */
   network: string;
+  /** name on the hero nameplate, default the title */
+  site: string;
   internet: InternetConfig | null;
   services: ServiceView[];
   /** group names in order of first appearance in the YAML */
@@ -95,7 +97,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
     throw new Error("services.yaml must contain a top-level `services:` list");
   }
-  const root = doc as { title?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const root = doc as { title?: unknown; site?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
   const seen = new Set<string>();
 
@@ -184,7 +186,8 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   }
 
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
-  return { title: asText(root.title) || "HOME // STATUS", network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+  const title = asText(root.title) || "HOME // STATUS";
+  return { title, site: asText(root.site) || title, network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
 }
 
 let cached: DashboardConfig | null = null;
