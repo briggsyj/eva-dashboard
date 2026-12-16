@@ -124,21 +124,53 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
+type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
+
+/** Copies text; the async clipboard API needs https, so plain-http LAN pages fall back to execCommand. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (window.isSecureContext && navigator.clipboard) return await navigator.clipboard.writeText(text).then(() => true);
+  } catch { /* fall through */ }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
 
 function Quicklink({ it }: { it: Item }) {
+  const [copied, setCopied] = useState<null | "ok" | "fail">(null);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
   const body = (
     <>
       <span className="ql-icon"><Icon path={it.iconPath} src={it.iconSrc} size={28} /></span>
       <span className="ql-text">
         <b>{it.name}</b>
-        <small>{it.description}</small>
+        <small>{copied === "fail" ? it.copy : it.description}</small>
       </span>
-      {typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{it.plannedDown ? "STANDBY · DOWN" : WORD[it.state]}</span>}
+      {copied && <span className="ql-tag ql-copied">{copied === "ok" ? "COPIED" : "COPY FAILED"}</span>}
+      {!copied && typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{it.plannedDown ? "STANDBY · DOWN" : WORD[it.state]}</span>}
       {it.state === "missing" && <span className="ql-tag">NO MONITOR</span>}
       <span className="lamp" data-s={it.state} aria-label={typeof it.state === "number" ? WORD[it.state] : undefined} role={typeof it.state === "number" ? "img" : undefined} />
     </>
   );
+  if (it.copy) {
+    const text = it.copy;
+    return (
+      <button type="button" className="ql ql-copy" data-state={it.state} title={`Copy ${text}`} aria-label={`${it.name}: copy ${text}`} onClick={() => copyText(text).then((ok) => setCopied(ok ? "ok" : "fail"))}>
+        {body}
+      </button>
+    );
+  }
   return it.url ? (
     <a className="ql" href={it.url} data-state={it.state}>{body}</a>
   ) : (
@@ -159,7 +191,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     const m = s.monitor ? byName.get(s.monitor) : undefined;
     if (m) matched.add(m.name);
     return {
-      key: s.name, name: s.name, description: s.description, url: s.url, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
+      key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
       plannedDown: m?.status === 3 && m.lastBeat === 0,
     } as Item;

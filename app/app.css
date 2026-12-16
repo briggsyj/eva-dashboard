@@ -124,3 +124,8 @@ a.ql:hover, a.ql:focus-visible { border-color: var(--eu-accent); background: var
   .system-res .system-tiles, .system-grid[data-many] .system-res .system-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .eu-atf-tag-label { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* copy tiles: a button that looks like a link tile */
+button.ql { width: 100%; font: inherit; text-align: left; cursor: copy; }
+button.ql:hover, button.ql:focus-visible { border-color: var(--eu-accent); background: var(--eu-surface-2); outline: none; box-shadow: var(--eu-glow); }
+.ql-tag.ql-copied { color: var(--eu-mint); }

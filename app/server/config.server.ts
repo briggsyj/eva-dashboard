@@ -154,14 +154,19 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     if (typeof raw !== "object" || raw === null) return void errors.push(`${at}: must be a mapping`);
     const s = raw as Record<string, unknown>;
     const name = asText(s.name);
-    const missing = ["name", "icon", "description", "group", "url"].filter((k) => !asText(s[k]));
+    const missing = ["name", "icon", "description", "group"].filter((k) => !asText(s[k]));
+    const url = asText(s.url) || null;
+    const copy = asText(s.copy) || null;
+    if (!url && !copy) missing.push("url or copy");
     if (missing.length) return void errors.push(`${at}${name ? ` (${name})` : ""}: missing ${missing.join(", ")}`);
-    const url = asText(s.url);
-    try {
-      const u = new URL(url);
-      if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
-    } catch {
-      return void errors.push(`${at} (${name}): url must be an absolute http(s) URL, got "${url}"`);
+    if (url && copy) return void errors.push(`${at} (${name}): set url or copy, not both`);
+    if (url) {
+      try {
+        const u = new URL(url);
+        if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
+      } catch {
+        return void errors.push(`${at} (${name}): url must be an absolute http(s) URL, got "${url}"`);
+      }
     }
     if (seen.has(name.toLowerCase())) return void errors.push(`${at}: duplicate service name "${name}"`);
     seen.add(name.toLowerCase());
@@ -173,7 +178,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     let monitorExplicit = false;
     if (s.monitor === false) monitor = null;
     else if (asText(s.monitor)) (monitor = asText(s.monitor)), (monitorExplicit = true);
-    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit });
+    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, copy, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit });
   });
 
   let internet: InternetConfig | null = null;

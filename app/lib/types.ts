@@ -13,7 +13,10 @@ export interface ServiceView {
   name: string;
   description: string;
   group: string;
-  url: string;
+  /** link opened by the tile; null when the tile copies text instead */
+  url: string | null;
+  /** text the tile copies to the clipboard (e.g. a game server's address); null for link tiles */
+  copy: string | null;
   /** SVG path (24x24) for bundled icons; null when the icon is fetched (iconSrc) */
   iconPath: string | null;
   /** same-origin URL of a fetched icon, e.g. /icons/hl/prowlarr; null for bundled icons */

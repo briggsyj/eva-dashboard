@@ -24,7 +24,7 @@ describe("Services list is required", () => {
 
 describe("Service fields", () => {
   it("Missing fields: names position, name and the fields", () => {
-    expect(problems({ services: [svc(), svc({ name: "Mealie", icon: "", url: undefined })] })).toContain("services[1] (Mealie): missing icon, url");
+    expect(problems({ services: [svc(), svc({ name: "Mealie", icon: "", url: undefined })] })).toContain("services[1] (Mealie): missing icon, url or copy");
   });
 
   it.each(["home.lan", "ftp://home.lan"])("Invalid URL: %s", (url) => {
@@ -33,6 +33,19 @@ describe("Service fields", () => {
 
   it("accepts https", () => {
     expect(load({ services: [svc({ url: "https://home.lan" })] }).services[0].url).toBe("https://home.lan");
+  });
+
+  it("Copy tile: copy instead of url", () => {
+    const [s] = load({ services: [svc({ name: "Game server", url: undefined, copy: "192.168.1.50:16261" })] }).services;
+    expect(s).toMatchObject({ url: null, copy: "192.168.1.50:16261" });
+  });
+
+  it("Link tile has no copy text", () => {
+    expect(load({ services: [svc()] }).services[0]).toMatchObject({ url: "http://home.lan:5000", copy: null });
+  });
+
+  it("Both url and copy: rejected", () => {
+    expect(problems({ services: [svc({ copy: "10.0.0.5" })] })).toContain("services[0] (Frigate): set url or copy, not both");
   });
 
   it("Duplicate name: second of Mealie/mealie is reported", () => {
