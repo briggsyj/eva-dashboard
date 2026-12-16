@@ -6,7 +6,7 @@ The repository is public under GPL-3.0, but it does not yet read like an open-so
 
 ## What Changes
 
-- A shorter README for people who want to run the dashboard. It covers what the dashboard is, a screenshot, installation (Docker Compose with `ghcr.io/briggsyj/eva-dashboard:latest`, and the `.env` variables), configuration (`services.yaml`, the icon prefixes `si-`/none, `sh-`, `hl-` and `mdi-`, Uptime Kuma, Glances and host groups) and usage (opening the page, applying edits, updating, pinning a version, running the setup check). It ends with a credit and link to Evangelion UI (https://www.ff.bio/ui/evangelion).
+- A shorter README for people who want to run the dashboard. It covers what the dashboard is, a screenshot, installation (Docker Compose with `ghcr.io/briggsyj/eva-dashboard:latest`, and the `.env` variables), configuration (`services.yaml`, the icon prefixes `si-`/none, `sh-`, `hl-` and `mdi-`, Uptime Kuma, Glances, host groups and the map's `network`, `kind` and `via` from the map-topology change) and usage (opening the page, applying edits, updating, pinning a version, running the setup check). It ends with a credit and link to Evangelion UI (https://www.ff.bio/ui/evangelion).
 - Four badges instead of eleven: CI, latest release, container image and license.
 - Development, CI, image tags and releasing move to `docs/development.md`. The full environment-variable reference moves to `docs/configuration.md`, and the README keeps the common ones.
 - New `CONTRIBUTING.md` (OpenSpec workflow, checks, mock), `SECURITY.md` (no login by design, how to report privately), `.github/ISSUE_TEMPLATE/` (bug report, feature request, config pointing questions to Discussions or issues) and `.github/pull_request_template.md`.
@@ -33,5 +33,7 @@ None. The archived changes add `deployment` and `setup-check` and modify `status
 ## Questions and answers
 
 1. Add a Code of Conduct (Contributor Covenant)? **No.**
-2. Turn on private vulnerability reporting and add repository topics through the API? **Asked what these are; not yet answered.**
+2. Turn on private vulnerability reporting and add repository topics through the API? **Asked what these are; not yet answered.** Settings stay unchanged; SECURITY.md gives a route that works either way (a private advisory if enabled, otherwise an issue asking for a contact, with no details).
 3. Archive the stale changes in this PR or a separate one? **Same PR.**
+
+The owner approved the plan on 16 Dec and asked for it to be merged.

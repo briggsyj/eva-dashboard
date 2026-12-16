@@ -1,10 +1,10 @@
-# Spec Delta
+# deployment Specification
 
 ## Purpose
 
-Defines how the dashboard is packaged, published and run on the NUC, so that installing, updating and reconfiguring it needs only Docker Compose and an edited `services.yaml`.
+Defines how the dashboard is packaged, published and run on the machine that hosts it, so that installing, updating and reconfiguring it needs only Docker Compose and an edited `services.yaml`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Published image
 A container image of the app SHALL be published to `ghcr.io/briggsyj/eva-dashboard` for linux/amd64. Publishing a GitHub Release SHALL publish that release's commit as the version, `major.minor` and, unless it is a pre-release, `latest`. A push to `main` SHALL publish `edge`. A manual run on another branch SHALL publish the branch name. Each publish SHALL also tag `sha-<short>`.
@@ -40,15 +40,15 @@ The image SHALL contain the built app and its production dependencies only, and 
 - **THEN** the app logs an error naming the missing path, and the page answers with an error instead of a dashboard built from sample data
 
 ### Requirement: Compose service
-The repository SHALL provide a `docker-compose.yml` that runs the published image on the NUC, publishes the dashboard on host port 8088, and restarts it unless it was stopped by hand.
+The repository SHALL provide a `docker-compose.yml` that runs the published image on any Docker host, publishes the dashboard on host port 8088, and restarts it unless it was stopped by hand.
 
 #### Scenario: First start
 - **GIVEN** `services.yaml` and `.env` next to `docker-compose.yml`
 - **WHEN** the owner runs `docker compose up -d`
-- **THEN** the dashboard is reachable at `http://<nuc>:8088/`
+- **THEN** the dashboard is reachable at `http://<docker-host>:8088/`
 
 #### Scenario: Reboot
-- **WHEN** the NUC reboots
+- **WHEN** the Docker host reboots
 - **THEN** the dashboard starts again without manual action
 
 ### Requirement: Config mount
@@ -90,3 +90,18 @@ The container SHALL report healthy when `/healthz` answers, independent of Kuma 
 #### Scenario: App hung
 - **WHEN** `/healthz` does not answer within the health check timeout several times in a row
 - **THEN** Docker reports the container unhealthy
+
+### Requirement: Release workflow
+A manually started workflow SHALL cut a release from `main` given a semver version: it SHALL run the same checks and image build as CI, publish the image tags a published release gets, and then create the `v<version>` tag and GitHub Release on that commit. It SHALL refuse a malformed version, an existing tag, or a branch other than `main`.
+
+#### Scenario: Release cut by the workflow
+- **WHEN** the owner (or a Claude session) starts the release workflow with version `1.0.0`
+- **THEN** `:1.0.0`, `:1.0` and `:latest` are published, and then the GitHub Release `v1.0.0` is created on the same commit
+
+#### Scenario: Checks fail
+- **WHEN** a test fails on `main` during the release workflow
+- **THEN** no image is published, and no tag or release is created
+
+#### Scenario: Tag exists
+- **WHEN** the release workflow is started with a version whose tag already exists
+- **THEN** it stops before building anything

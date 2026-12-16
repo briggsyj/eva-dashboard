@@ -31,5 +31,5 @@ See proposal.md for why. The README today holds the install guide, a Glances sec
 
 ## Open Questions
 
-- Private vulnerability reporting: if John enables it (repository Settings → Security, or the API), SECURITY.md points to **Security → Report a vulnerability**. If not, SECURITY.md gives a contact he chooses. The spec holds either way.
+- Private vulnerability reporting: off for now. SECURITY.md says to use **Security → Report a vulnerability** when it is shown, and otherwise to open an issue asking for a contact, without details. Enabling it later needs no doc change.
 - Repository topics and description: a settings change outside this PR, done only if John agrees.

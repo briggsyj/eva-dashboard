@@ -1,0 +1,40 @@
+name: Bug report
+description: Something on the dashboard is wrong or broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove your own addresses, host names and domains from anything you paste. For security problems, see SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: Image tag or version
+      description: The EVA_TAG you run, e.g. latest, 1.1.0 or edge
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: check
+    attributes:
+      label: Setup check output
+      description: Output of `docker compose exec dashboard npm run check:kuma`
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant services.yaml and .env (redacted)
+      render: yaml
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Safari on iPad, Firefox on Linux

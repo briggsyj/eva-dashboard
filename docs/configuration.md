@@ -1,0 +1,103 @@
+# Configuration reference
+
+The [README](../README.md#configure) covers what most setups need. This page has every option. The exact rules are in [openspec/specs/dashboard-config/spec.md](../openspec/specs/dashboard-config/spec.md).
+
+## Environment variables
+
+Set these in `.env` next to `docker-compose.yml`. Only `KUMA_URL` is required.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `KUMA_URL` | `http://localhost:3001` | Uptime Kuma base URL (required in compose) |
+| `STATUS_SLUG` | `home` | Status page slug |
+| `CONFIG_PATH` | `./services.yaml` (image: `/config/services.yaml`) | Config file |
+| `PORT` | `3000` (image: `8088`) | HTTP port |
+| `TZ` | `UTC` | Time zone |
+| `EVA_TAG` | `latest` | Image tag compose pulls: `latest` (newest release), a version, `edge` (main) or a branch |
+| `POLL_HEARTBEAT_MS` | `30000` | How often open pages refresh status |
+| `POLL_SYSTEM_MS` | `10000` | How often open pages refresh machine metrics |
+| `POLL_PAGE_MS` | `300000` | How often the server re-reads the status page's monitor list |
+| `SYSTEM_SAMPLE_MS` | `10000` | CPU history sample interval |
+| `ICON_CACHE_DIR` | OS temp dir + `/eva-dashboard-icons` | Where downloaded `sh-`/`hl-` icons are kept; mount a volume here to keep them when the container is re-created |
+
+## services.yaml
+
+The file is read once when the container starts. After an edit, run `docker compose restart`. If the file has a mistake, the page shows an error and `docker compose logs dashboard` lists every problem at once.
+
+### Top level
+
+| Key | Required | |
+| --- | --- | --- |
+| `title` | no | Page title, e.g. `HOME // STATUS` |
+| `internet` | no | `monitor` (a Kuma ping monitor on the status page), `label` and `warn_ms`; drives the latency panel |
+| `network` | no | Label of the map's centre node (default `HOME-NET`) |
+| `hosts` | no | Machines shown on the map, see below |
+| `services` | yes | Quicklinks, see below |
+
+### services
+
+| Key | Required | |
+| --- | --- | --- |
+| `name` | yes | Shown on the tile; also the default Kuma monitor name |
+| `icon` | yes | See [Icons](#icons) |
+| `description` | yes | One short line |
+| `group` | yes | Tiles are grouped by this, in the order groups first appear |
+| `url` | yes | `http://` or `https://` |
+| `monitor` | no | The Kuma monitor's name if it differs from `name`, or `false` for a link with no status light. Names must match exactly |
+
+Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
+
+### hosts
+
+| Key | Default | |
+| --- | --- | --- |
+| `name` | (required) | Any name |
+| `glances` | none | Glances REST address, e.g. `http://192.168.1.10:61208`. Without it the machine shows only its Kuma status |
+| `monitor` | the name | Kuma monitor that says whether the machine is reachable |
+| `disk` | `/` | Mount point to report |
+| `interface` | the busiest | Network interface to report |
+| `link_mbit` | `1000` | Link speed, for the network gauge |
+| `group` | none | Machines with the same group are drawn as one cluster |
+| `kind` | none | `router`, `switch`, `ap`, `server`, `nas` … shown when you select the machine |
+| `via` | none | The machine this one connects through. The map links them and draws that machine as the hub of a cluster |
+
+Machines without `group` or `via` link straight to the network node. The map lays out two levels tidily; a third level (router, switch, server) gets correct links but sits in the top machine's cluster.
+
+Use each machine's LAN address for `glances`, including the machine that runs the dashboard: inside the container, `127.0.0.1` is the container itself.
+
+### Icons
+
+`icon:` picks a set by prefix. All icons are drawn in the theme's one colour.
+
+| `icon:` | Set | Best for |
+| --- | --- | --- |
+| `immich` or `si-immich` | [Simple Icons](https://simpleicons.org) | brand logos |
+| `sh-prowlarr` | [selfh.st icons](https://selfh.st/icons/) | self-hosted apps (recommended: their monochrome versions suit the one-colour look) |
+| `hl-prowlarr` | [Dashboard Icons](https://dashboardicons.com) | self-hosted apps not in selfh.st (full-colour logos can look like plain discs) |
+| `mdi-puzzle` | [Material Design Icons](https://pictogrammers.com/library/mdi/) | generic symbols |
+
+`sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached in `ICON_CACHE_DIR`, so phones and laptops never fetch them from the internet. The machine running the dashboard needs internet access for that first download. An unknown name is logged and shown as a placeholder.
+
+## Glances on a NAS
+
+Most NAS systems (Synology, QNAP, TrueNAS, Unraid) can run the Glances compose from the README in their container app. Glances only sees the disks mounted into its container, so add the data volume you want reported, read-only, at the same path:
+
+```yaml
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /path/to/data:/path/to/data:ro    # e.g. /volume1 on Synology, /mnt/tank on TrueNAS
+```
+
+Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/4/quicklook` should return JSON.
+
+## The setup check
+
+`docker compose exec dashboard npm run check:kuma` loads `services.yaml`, reads the status page and every machine's Glances, and reports everything the dashboard would get wrong. It only reads, and exits 0 when all is well, 1 otherwise.
+
+```text
+== Monitor names (services.yaml vs status page)
+FAIL  service "Mealie": no monitor named "Meali" on the status page; did you mean "Mealie"?
+
+== Glances  storage  http://192.168.1.12:61208
+FAIL  storage: disk "/mnt/data" is not a mount point Glances reports; it reports: /, /mnt/backup
+```
