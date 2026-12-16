@@ -11,7 +11,7 @@ import { Icon } from "~/components/Icon";
 import { summarise } from "~/lib/status";
 import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
 import { getConfig } from "~/server/config.server";
-import { getStatus } from "~/server/kuma.server";
+import { getStatus } from "~/server/status.server";
 import { getSystem } from "~/server/glances.server";
 import { warmIcons } from "~/server/icons.server";
 import { SystemSection } from "~/components/SystemSection";
@@ -185,11 +185,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const mounted = useMounted();
   const stale = !status.ok || failed;
 
-  const byName = useMemo(() => new Map(status.monitors.map((m) => [m.name, m])), [status.monitors]);
+  const byName = useMemo(() => new Map(status.monitors.map((m) => [m.ref, m])), [status.monitors]);
   const matched = new Set<string>();
   const items: Item[] = services.map((s: ServiceView) => {
     const m = s.monitor ? byName.get(s.monitor) : undefined;
-    if (m) matched.add(m.name);
+    if (m) matched.add(m.ref);
     return {
       key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
@@ -201,10 +201,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     return m ? [{ label: s.name, m }] : [];
   });
   const net = internet ? byName.get(internet.monitor) : undefined;
-  if (net) matched.add(net.name); // shown in the internet panel, not as an unlisted service
+  if (net) matched.add(net.ref); // shown in the internet panel, not as an unlisted service
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
-    .filter((m: MonitorView) => !matched.has(m.name))
+    .filter((m: MonitorView) => !matched.has(m.ref) && !m.ref.startsWith("check:"))
     .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status, plannedDown: m.status === 3 && m.lastBeat === 0 }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;

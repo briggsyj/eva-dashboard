@@ -1,7 +1,8 @@
 import type { StatusPayload } from "~/lib/types";
 import { parseHeartbeats, parsePage, type ParsedPage } from "./kuma-normalize";
 
-const KUMA_URL = (process.env.KUMA_URL ?? "http://localhost:3001").replace(/\/+$/, "");
+/** empty = no Kuma: status comes from URL checks alone */
+const KUMA_URL = (process.env.KUMA_URL ?? "").trim().replace(/\/+$/, "");
 const SLUG = process.env.STATUS_SLUG ?? "home";
 const PAGE_TTL = Number(process.env.POLL_PAGE_MS ?? 300_000);
 const BEAT_TTL = 10_000; // browsers poll every ~30s; this only shields Kuma from many tabs
@@ -19,6 +20,11 @@ let lastAt = 0;
 let inflight: Promise<StatusPayload> | null = null;
 
 async function refresh(): Promise<StatusPayload> {
+  if (!KUMA_URL) {
+    last = { ok: true, lastOkAt: new Date().toISOString(), incident: null, monitors: [] };
+    lastAt = Date.now();
+    return last;
+  }
   try {
     if (!page || Date.now() - page.at > PAGE_TTL) {
       page = { at: Date.now(), data: parsePage(await getJson(`/api/status-page/${encodeURIComponent(SLUG)}`)) };
@@ -35,8 +41,8 @@ async function refresh(): Promise<StatusPayload> {
   return last;
 }
 
-/** Latest status, coalescing concurrent callers and serving a short-lived cache. */
-export function getStatus(): Promise<StatusPayload> {
+/** Latest Kuma status, coalescing concurrent callers and serving a short-lived cache. */
+export function getKumaStatus(): Promise<StatusPayload> {
   if (Date.now() - lastAt < BEAT_TTL) return Promise.resolve(last);
   inflight ??= refresh().finally(() => (inflight = null));
   return inflight;

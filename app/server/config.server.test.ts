@@ -211,7 +211,7 @@ describe("Internet monitor", () => {
     expect(load({ internet: { monitor: "Cloudflare 1.1.1.1" }, services: [svc()] }).internet).toEqual({ monitor: "Cloudflare 1.1.1.1", label: "INTERNET", warnMs: 100 });
   });
   it("Missing monitor", () => {
-    expect(problems({ internet: { label: "x" }, services: [svc()] })).toContain("internet: needs a `monitor:`");
+    expect(problems({ internet: { label: "x" }, services: [svc()] })).toContain("internet: needs a `monitor:` (the Kuma monitor name) or a `check:` URL");
   });
   it("rejects a non-positive warn_ms", () => {
     expect(problems({ internet: { monitor: "m", warn_ms: -1 }, services: [svc()] })).toContain("warn_ms must be a positive number");
@@ -282,4 +282,38 @@ describe("Glances login", () => {
     const cfg = withHost({ glances_password_env: "P" }, { P: "x" });
     expect(JSON.stringify(cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })))).not.toMatch(/Basic/);
   });
+});
+
+describe("URL checks (dashboard-config: check)", () => {
+  it("Check own URL", () => {
+    const cfg = load({ services: [svc({ name: "Collage", url: "https://example.github.io/app/", check: "url" })] });
+    expect(cfg.services[0]).toMatchObject({ monitor: "check:service:Collage", monitorExplicit: false });
+    expect(cfg.checks).toEqual([{ ref: "check:service:Collage", name: "Collage", group: svc().group.toUpperCase(), url: "https://example.github.io/app/" }]);
+  });
+  it("Check another URL, also on a copy tile", () => {
+    const cfg = load({ services: [{ name: "Game", icon: "mdi-skull", description: "d", group: "G", copy: "1.2.3.4:1", check: "http://1.2.3.4:8080/" }] });
+    expect(cfg.checks[0]).toMatchObject({ ref: "check:service:Game", url: "http://1.2.3.4:8080/" });
+  });
+  it("Check on a copy tile without a URL", () => {
+    expect(problems({ services: [{ name: "Game", icon: "mdi-skull", description: "d", group: "G", copy: "x", check: "url" }] })).toContain("a copy tile needs a check URL");
+  });
+  it("Both monitor and check", () => {
+    expect(problems({ services: [svc({ monitor: "Foo", check: "url" })] })).toContain("set monitor or check, not both");
+    expect(problems({ hosts: [{ name: "r", monitor: false, check: "https://r.lan" }], services: [svc()] })).toContain("set monitor or check, not both");
+    expect(problems({ internet: { monitor: "m", check: "https://1.1.1.1" }, services: [svc()] })).toContain("set monitor or check, not both");
+  });
+  it("Router checked by URL", () => {
+    const cfg = load({ hosts: [{ name: "router", kind: "router", check: "https://192.168.1.1:8443" }], services: [svc()] });
+    expect(cfg.hosts[0].monitor).toBe("check:host:router");
+    expect(cfg.checks).toEqual([{ ref: "check:host:router", name: "router", group: "MACHINES", url: "https://192.168.1.1:8443" }]);
+  });
+  it("Invalid host check", () => {
+    expect(problems({ hosts: [{ name: "r", check: "router.lan" }], services: [svc()] })).toContain("hosts[0] (r): check must be an absolute http(s) URL");
+  });
+  it("Internet checked by URL", () => {
+    const cfg = load({ internet: { check: "https://1.1.1.1", label: "1.1.1.1" }, services: [svc()] });
+    expect(cfg.internet).toEqual({ monitor: "check:internet", label: "1.1.1.1", warnMs: 100 });
+    expect(cfg.checks).toEqual([{ ref: "check:internet", name: "1.1.1.1", group: "NETWORK", url: "https://1.1.1.1" }]);
+  });
+  it("no checks by default", () => expect(load({ services: [svc()] }).checks).toEqual([]));
 });

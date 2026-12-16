@@ -15,10 +15,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/build ./build
-# The setup check (npm run check:kuma) loads the app's parsers from source.
+# The setup check (npm run check) loads the app's parsers from source.
 COPY scripts ./scripts
 COPY app/lib ./app/lib
-COPY app/server/config.server.ts app/server/kuma-normalize.ts app/server/glances-parse.ts ./app/server/
+COPY app/server/config.server.ts app/server/kuma-normalize.ts app/server/glances-parse.ts app/server/url-check.ts ./app/server/
 USER node
 EXPOSE 8088
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -1,4 +1,4 @@
-import { getStatus } from "~/server/kuma.server";
+import { getStatus } from "~/server/status.server";
 
 /** Polled by the dashboard; always 200 so the page can tell "Kuma down" from "dashboard down". */
 export async function loader() {

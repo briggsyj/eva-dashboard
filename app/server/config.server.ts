@@ -3,9 +3,10 @@ import { parse } from "yaml";
 import * as simpleIcons from "simple-icons";
 import * as mdiIcons from "@mdi/js";
 import type { HostView, ServiceView } from "~/lib/types";
+import type { CheckTarget } from "./url-check";
 
 export interface InternetConfig {
-  /** Kuma monitor (a ping monitor to 1.1.1.1, say) that must be on the status page */
+  /** status key: a Kuma monitor on the status page (a ping monitor to 1.1.1.1, say), or the URL check's ref */
   monitor: string;
   /** short caption, e.g. "1.1.1.1" */
   label: string;
@@ -37,6 +38,8 @@ export interface DashboardConfig {
   favicon: string | null;
   internet: InternetConfig | null;
   services: ServiceView[];
+  /** URL checks the server runs itself (`check:` on services, hosts and internet) */
+  checks: CheckTarget[];
   /** group names in order of first appearance in the YAML */
   groups: string[];
 }
@@ -92,6 +95,16 @@ export function resolveIcon(raw: string): { iconPath: string | null; iconSrc: st
 
 const asText = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
+/** An absolute http(s) URL, or null. */
+function httpUrl(v: string): string | null {
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Turns the YAML text into a config, or throws one error listing every problem. */
 export function parseConfig(text: string, warn: (m: string) => void = console.warn, env: Record<string, string | undefined> = process.env): DashboardConfig {
   const doc = parse(text) as unknown;
@@ -101,6 +114,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   }
   const root = doc as { title?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
+  const checks: CheckTarget[] = [];
   const seen = new Set<string>();
 
   const hosts: HostConfig[] = [];
@@ -121,9 +135,18 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
       if (!password) return void errors.push(`hosts[${i}] (${name}): glances_password_env names ${passwordEnv}, which is not set in the environment (.env)`);
       glancesAuth = `Basic ${Buffer.from(`${asText(h.glances_user) || "glances"}:${password}`, "utf8").toString("base64")}`;
     } else if (asText(h.glances_user)) warn(`[config] hosts[${i}] (${name}): glances_user is ignored without glances_password_env`);
+    // check: "<url>" = the dashboard checks that URL itself instead of a Kuma monitor
+    let monitor: string | null = h.monitor === false ? null : asText(h.monitor) || name;
+    if (h.check != null) {
+      if (h.monitor != null) return void errors.push(`hosts[${i}] (${name}): set monitor or check, not both`);
+      const url = httpUrl(asText(h.check));
+      if (!url) return void errors.push(`hosts[${i}] (${name}): check must be an absolute http(s) URL, e.g. "https://192.168.1.1"`);
+      monitor = `check:host:${name}`;
+      checks.push({ ref: monitor, name, group: "MACHINES", url });
+    }
     hosts.push({
       name, glances, linkMbit, glancesAuth, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
-      monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
+      monitor, hasGlances: glances != null,
       group: asText(h.group) || null, kind: asText(h.kind) || null,
       via: (Array.isArray(h.via) ? h.via : [h.via]).map(asText).filter(Boolean),
     });
@@ -176,9 +199,17 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     const icon = resolveIcon(asText(s.icon));
     if (icon.problem) warn(`[config] ${name}: ${icon.problem}`);
     // monitor: "Exact Kuma name" | false (not monitored) | omitted (same as the service name)
+    // check: url (the tile's own url) | "<url>": the dashboard checks it itself, instead of Kuma
     let monitor: string | null = name;
     let monitorExplicit = false;
-    if (s.monitor === false) monitor = null;
+    if (s.check != null) {
+      if (s.monitor != null) return void errors.push(`${at} (${name}): set monitor or check, not both`);
+      const raw = asText(s.check);
+      const target = raw === "url" ? url : httpUrl(raw);
+      if (!target) return void errors.push(raw === "url" ? `${at} (${name}): check: url needs a url; a copy tile needs a check URL, e.g. check: "https://…"` : `${at} (${name}): check must be \`url\` or an absolute http(s) URL`);
+      monitor = `check:service:${name}`;
+      checks.push({ ref: monitor, name, group: asText(s.group).toUpperCase(), url: target });
+    } else if (s.monitor === false) monitor = null;
     else if (asText(s.monitor)) (monitor = asText(s.monitor)), (monitorExplicit = true);
     services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, copy, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit });
   });
@@ -187,9 +218,18 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (root.internet != null) {
     const i = root.internet as Record<string, unknown>;
     const warnMs = i.warn_ms == null ? 100 : Number(i.warn_ms);
-    if (typeof i !== "object" || !asText(i.monitor)) errors.push("internet: needs a `monitor:` (the Kuma monitor name)");
+    const label = asText(i?.label) || "INTERNET";
+    if (typeof i !== "object" || (!asText(i.monitor) && i.check == null)) errors.push("internet: needs a `monitor:` (the Kuma monitor name) or a `check:` URL");
+    else if (asText(i.monitor) && i.check != null) errors.push("internet: set monitor or check, not both");
     else if (!(warnMs > 0)) errors.push("internet: warn_ms must be a positive number");
-    else internet = { monitor: asText(i.monitor), label: asText(i.label) || "INTERNET", warnMs };
+    else if (i.check != null) {
+      const url = httpUrl(asText(i.check));
+      if (!url) errors.push(`internet: check must be an absolute http(s) URL, e.g. "https://1.1.1.1"`);
+      else {
+        internet = { monitor: "check:internet", label, warnMs };
+        checks.push({ ref: "check:internet", name: label, group: "NETWORK", url });
+      }
+    } else internet = { monitor: asText(i.monitor), label, warnMs };
   }
 
   const favicon = asText(root.favicon) || null;
@@ -197,7 +237,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
 
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
   const title = asText(root.title) || "HOME // STATUS";
-  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, checks, groups: [...new Set(services.map((s) => s.group))] };
 }
 
 /** What a `favicon:` value is: a data:image URL, an http(s) URL, a file path, or null when it is none of these. */

@@ -15,6 +15,7 @@
     "typecheck": "react-router typegen && tsc",
     "test": "vitest run",
     "mock:kuma": "MOCK_GLANCES_PASSWORD=mock node mock/kuma.mjs",
+    "check": "node scripts/check-kuma.mjs",
     "check:kuma": "node scripts/check-kuma.mjs",
     "dev:mock": "MOCK_GLANCES_PASSWORD=mock CONFIG_PATH=mock/services.yaml KUMA_URL=http://127.0.0.1:3399 react-router dev"
   },
