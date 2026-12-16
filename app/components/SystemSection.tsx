@@ -36,14 +36,14 @@ export function SystemSection({
   const hostStatus = (h: HostView) => (h.monitor ? byName.get(h.monitor)?.status : undefined);
   const net = internet?.monitor;
 
-  // clusters: a host others reach through `via` is a hub holding all it reaches; otherwise hosts sharing a group
+  // clusters follow each host's first via: a host others reach that way is a hub holding all it reaches; otherwise hosts sharing a group
   const byHost = new Map(hosts.map((h) => [h.name, h]));
   const rootOf = (h: HostView): HostView => {
     let r = h;
-    for (let i = 0; r.via && byHost.has(r.via) && i < hosts.length; i++) r = byHost.get(r.via)!;
+    for (let i = 0; r.via[0] && byHost.has(r.via[0]) && i < hosts.length; i++) r = byHost.get(r.via[0])!;
     return r;
   };
-  const viaHubs = new Set(hosts.filter((h) => h.via).map((h) => rootOf(h).name));
+  const viaHubs = new Set(hosts.filter((h) => h.via.length).map((h) => rootOf(h).name));
   const clusterOf = (h: HostView): string | undefined => {
     const r = rootOf(h);
     if (viaHubs.has(r.name)) return r.group ?? r.name;
@@ -70,12 +70,13 @@ export function SystemSection({
       };
     }),
   ];
-  // via links to its device; a grouped host links through its cluster's hub; the rest link to the network
-  const links: SystemMapLink[] = hosts.map((h) => {
-    if (h.via && byHost.has(h.via)) return { from: `h:${h.via}`, to: `h:${h.name}`, weight: 2 };
+  // via links to each device named; a grouped host links through its cluster's hub; the rest link to the network
+  const links: SystemMapLink[] = hosts.flatMap((h): SystemMapLink[] => {
+    const via = h.via.filter((v) => byHost.has(v));
+    if (via.length) return via.map((v) => ({ from: `h:${v}`, to: `h:${h.name}`, weight: 2 }));
     const c = clusterOf(h);
     const hub = c ? hubOf.get(c) : undefined;
-    return hub && hub !== h.name ? { from: `h:${hub}`, to: `h:${h.name}`, weight: 2 } : { from: "net", to: `h:${h.name}`, weight: 3 };
+    return [hub && hub !== h.name ? { from: `h:${hub}`, to: `h:${h.name}`, weight: 2 } : { from: "net", to: `h:${h.name}`, weight: 3 }];
   });
   const lost = hosts.filter((h) => hostStatus(h) === 0);
   const result = lost.length

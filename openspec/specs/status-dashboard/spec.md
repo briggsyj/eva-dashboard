@@ -172,3 +172,10 @@ The page SHALL show a map with the home network and one node per machine, each c
 #### Scenario: Cluster
 - **WHEN** `pve-1`, `pve-2` and `pve-3` have `group: proxmox` and `storage` has none
 - **THEN** the map shows a frame labelled PROXMOX holding the three, HOME-NET links to `pve-1` and to `storage`, and `pve-1` links to `pve-2` and `pve-3`
+
+### Requirement: Machine connections
+On the machine map, a machine with `via` SHALL link to that machine instead of the home network. A machine that others reach through `via` SHALL be the hub of a cluster holding everything reached through it, labelled with its `group` or else its name. The home network node SHALL be labelled from `network`, and a selected machine SHALL show its `kind`.
+
+#### Scenario: Via
+- **WHEN** `network: GATEWAY`, `switch` has no `via`, and `pve-1` and `pve-2` have `via: switch`
+- **THEN** the map shows a frame labelled SWITCH holding the three, GATEWAY links to `switch`, and `switch` links to `pve-1` and `pve-2`
