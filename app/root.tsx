@@ -1,5 +1,6 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
-import { faviconKind, getConfig } from "~/server/config.server";
+import { useEffect } from "react";
+import { configStatus, faviconKind, getConfig } from "~/server/config.server";
 import type { Route } from "./+types/root";
 import "./fonts.css";
 import "./app.css";
@@ -17,7 +18,8 @@ export const links: Route.LinksFunction = () => [
 export function loader() {
   try {
     const favicon = getConfig().favicon;
-    return { favicon: favicon && faviconKind(favicon) === "file" ? "/favicon" : favicon };
+    // ?v= makes the browser fetch the icon again after a reload of services.yaml or the favicon file
+    return { favicon: favicon && faviconKind(favicon) === "file" ? `/favicon?v=${configStatus().version}` : favicon };
   } catch {
     return { favicon: null }; // the home route reports the broken config
   }
@@ -49,6 +51,11 @@ export default function Root() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // A broken services.yaml is reloaded live: try the page again every 30 s until it works.
+  useEffect(() => {
+    const id = setInterval(() => location.reload(), 30_000);
+    return () => clearInterval(id);
+  }, []);
   const text = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : error instanceof Error ? error.message : "Unknown error";
   return (
     <main style={{ padding: 32, color: "#f4e8dc", background: "#060405", minHeight: "100vh", fontFamily: "monospace" }}>

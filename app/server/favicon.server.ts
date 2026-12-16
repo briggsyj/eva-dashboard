@@ -123,7 +123,7 @@ export async function getTouchIcon(favicon: string | null, fetchImpl: typeof fet
   return { icon: defaultTouchIcon(), fallback: true };
 }
 
-/** For tests. */
+/** Forget the cached icons (after a config reload, and in tests). */
 export function resetTouchIconCache() {
   cached = null;
   siteIcon = null;
