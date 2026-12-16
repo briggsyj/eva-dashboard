@@ -192,6 +192,7 @@ export function SystemSection({
           center={hubOf.size ? "net" : undefined}
           plate={{ code: "SYS-01", lines: [`MACHINES : ${hosts.length}`, `UPLINK : ${internet?.label ?? "—"}`], title: "系統図", result }}
           aria-label={`System map of the machines on ${network}`}
+          minScale={0.4}
         />
       </div>
 
