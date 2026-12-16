@@ -30,8 +30,10 @@ const info = (m) => console.log(`      ${m}`);
 const head = (m) => console.log(`\n== ${m}`);
 const errText = (e) => (e?.cause?.message ? `${e.message}: ${e.cause.message}` : (e?.message ?? String(e)));
 
-async function getJson(url, timeout) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeout), headers: { accept: "application/json" } });
+async function getJson(url, timeout, auth = null) {
+  const headers = { accept: "application/json" };
+  if (auth) headers.authorization = auth;
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeout), headers });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   try {
@@ -140,12 +142,13 @@ if (config) {
     for (const v of GLANCES_APIS) {
       const url = `${h.glances}/api/${v}/quicklook`;
       try {
-        raw.quicklook = await getJson(url, GLANCES_TIMEOUT);
+        raw.quicklook = await getJson(url, GLANCES_TIMEOUT, h.glancesAuth);
         api = v;
         break;
       } catch (e) {
         if (errText(e) === "HTTP 404") continue;
-        fail(`${h.name}: ${url}: ${errText(e)}`);
+        const login = errText(e) !== "HTTP 401" ? "" : h.glancesAuth ? " (Glances refused the user name or password)" : " (Glances wants a login: set glances_password_env for this machine and the password in .env)";
+        fail(`${h.name}: ${url}: ${errText(e)}${login}`);
         reachable = false;
         break;
       }
@@ -154,11 +157,11 @@ if (config) {
       fail(`${h.name}: no Glances REST API v${GLANCES_APIS.join(" or v")} at ${h.glances} (every /api/<version>/quicklook answered 404)`);
       reachable = false;
     }
-    if (reachable) info(`Glances REST API v${api}`);
+    if (reachable) info(`Glances REST API v${api}${h.glancesAuth ? ", logged in" : ""}`);
     for (const ep of reachable ? ["fs", "network"] : []) {
       const url = `${h.glances}/api/${api}/${ep}`;
       try {
-        raw[ep] = await getJson(url, GLANCES_TIMEOUT);
+        raw[ep] = await getJson(url, GLANCES_TIMEOUT, h.glancesAuth);
       } catch (e) {
         fail(`${h.name}: ${url}: ${errText(e)}`);
         reachable = false;

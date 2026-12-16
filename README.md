@@ -113,7 +113,7 @@ The dashboard reads the published status page whose slug is `STATUS_SLUG` (its U
 
 ### Glances
 
-Run Glances' web server (port 61208, Glances 5 or 4, detected by itself, without `--password`) on each machine you want metrics for, and put that machine's LAN address in its `glances:` field, even for the machine running the dashboard (inside the container, `127.0.0.1` is the container). On a Linux machine with Docker:
+Run Glances' web server (port 61208, Glances 5 or 4, detected by itself) on each machine you want metrics for, and put that machine's LAN address in its `glances:` field, even for the machine running the dashboard (inside the container, `127.0.0.1` is the container). On a Linux machine with Docker:
 
 ```yaml
 services:
@@ -130,6 +130,8 @@ services:
 ```
 
 To report a data disk, mount it into the Glances container and set `disk:` to that path. There's a [note for NAS systems](docs/configuration.md#glances-on-a-nas). Machines without Glances still appear on the map with their Kuma status.
+
+If Glances runs with a password (`--password`), put the password in `.env` and name that variable in the machine's `glances_password_env:` (see [Glances login](docs/configuration.md#glances-login)). The password never goes in `services.yaml`.
 
 ### Host groups and topology
 

@@ -13,23 +13,26 @@ const apis = new Map<string, GlancesApi>();
 
 class NotFound extends Error {}
 
-async function get(base: string, api: GlancesApi, path: string): Promise<unknown> {
-  const res = await fetch(`${base}/api/${api}/${path}`, { signal: AbortSignal.timeout(TIMEOUT), headers: { accept: "application/json" } });
+async function get(base: string, auth: string | null, api: GlancesApi, path: string): Promise<unknown> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (auth) headers.authorization = auth;
+  const res = await fetch(`${base}/api/${api}/${path}`, { signal: AbortSignal.timeout(TIMEOUT), headers });
   if (res.status === 404) throw new NotFound(`${path} answered HTTP 404 on /api/${api}`);
+  if (res.status === 401) throw new Error(auth ? `${path} answered HTTP 401: Glances refused the user name or password` : `${path} answered HTTP 401: Glances wants a login; set glances_password_env for this machine`);
   if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
   return res.json();
 }
 
-const fetchAll = (base: string, api: GlancesApi) => Promise.all([get(base, api, "quicklook"), get(base, api, "fs"), get(base, api, "network")]);
+const fetchAll = (base: string, auth: string | null, api: GlancesApi) => Promise.all([get(base, auth, api, "quicklook"), get(base, auth, api, "fs"), get(base, auth, api, "network")]);
 
 /** Reads with the version that answered last; on a 404, tries each version, newest first, and keeps the first that answers. */
-async function readAny(base: string): Promise<{ api: GlancesApi; answers: unknown[] }> {
+async function readAny(base: string, auth: string | null): Promise<{ api: GlancesApi; answers: unknown[] }> {
   const known = apis.get(base);
   const order = known ? [known, ...GLANCES_APIS.filter((v) => v !== known)] : [...GLANCES_APIS];
   let last: unknown;
   for (const api of order) {
     try {
-      const answers = await fetchAll(base, api);
+      const answers = await fetchAll(base, auth, api);
       apis.set(base, api);
       return { api, answers };
     } catch (e) {
@@ -44,7 +47,7 @@ async function readAny(base: string): Promise<{ api: GlancesApi; answers: unknow
 async function read(h: HostConfig): Promise<HostReading> {
   if (!h.glances) return { name: h.name, metrics: null };
   try {
-    const { api, answers: [q, fs, net] } = await readAny(h.glances);
+    const { api, answers: [q, fs, net] } = await readAny(h.glances, h.glancesAuth);
     return { name: h.name, metrics: parseGlances(q, fs, net, { ...h, api }) };
   } catch (e) {
     const msg = e instanceof Error ? (e.cause instanceof Error ? `${e.message}: ${e.cause.message}` : e.message) : String(e);

@@ -84,14 +84,17 @@ for (const h of cfg.hosts ?? []) {
   const pr = profile(h.name);
   const api = h.disk ? 5 : 4;
   const nic = (name, rx, tx) => (api === 5 ? { interface_name: name, bytes_recv: rx, bytes_sent: tx } : { interface_name: name, bytes_recv_rate_per_sec: rx, bytes_sent_rate_per_sec: tx });
+  // a host with glances_password_env wants HTTP Basic, as Glances started with a password does
+  const login = h.glances_password_env ? `Basic ${Buffer.from(`${h.glances_user ?? "glances"}:${process.env[h.glances_password_env] ?? ""}`).toString("base64")}` : null;
   http.createServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
+    if (login && req.headers.authorization !== login) return res.writeHead(401, { "www-authenticate": 'Basic realm="Glances"' }).end();
     const send = (b) => (res.writeHead(200, { "content-type": "application/json" }), res.end(JSON.stringify(b)));
     if (path === `/api/${api}/quicklook`) return send({ cpu: wave(...pr.cpu, 4000), mem: wave(...pr.mem, 20000), swap: 0, load: 3 });
     if (path === `/api/${api}/fs`) return send([{ mnt_point: "/", percent: 31.2 }, { mnt_point: h.disk ?? "/", percent: pr.disk }]);
     if (path === `/api/${api}/network`) return send([nic("lo", 900, 900), nic("eth0", Math.max(1, pr.rx + (pr.rx / 3) * Math.sin(Date.now() / 3000)), pr.tx)]);
     res.writeHead(404, { "content-type": "application/json" }).end('{"detail":"Not Found"}');
-  }).listen(Number(u.port), "127.0.0.1", () => console.log(`mock glances (API v${api}) for ${h.name} on :${u.port}`));
+  }).listen(Number(u.port), "127.0.0.1", () => console.log(`mock glances (API v${api}${login ? ", login" : ""}) for ${h.name} on :${u.port}`));
 }
 
 server.listen(PORT, () => console.log(`mock kuma on :${PORT} slug=${SLUG} scenario=${scenario}`));

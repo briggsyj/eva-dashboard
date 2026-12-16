@@ -14,9 +14,9 @@
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "test": "vitest run",
-    "mock:kuma": "node mock/kuma.mjs",
+    "mock:kuma": "MOCK_GLANCES_PASSWORD=mock node mock/kuma.mjs",
     "check:kuma": "node scripts/check-kuma.mjs",
-    "dev:mock": "CONFIG_PATH=mock/services.yaml KUMA_URL=http://127.0.0.1:3399 react-router dev"
+    "dev:mock": "MOCK_GLANCES_PASSWORD=mock CONFIG_PATH=mock/services.yaml KUMA_URL=http://127.0.0.1:3399 react-router dev"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",

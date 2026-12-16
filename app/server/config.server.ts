@@ -22,6 +22,8 @@ export interface HostConfig extends HostView {
   iface: string | null;
   /** link speed used to turn throughput into a percentage */
   linkMbit: number;
+  /** HTTP Basic `Authorization` value for Glances, built from the environment; never sent to the browser */
+  glancesAuth: string | null;
 }
 
 export interface DashboardConfig {
@@ -87,7 +89,7 @@ export function resolveIcon(raw: string): { iconPath: string | null; iconSrc: st
 const asText = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /** Turns the YAML text into a config, or throws one error listing every problem. */
-export function parseConfig(text: string, warn: (m: string) => void = console.warn): DashboardConfig {
+export function parseConfig(text: string, warn: (m: string) => void = console.warn, env: Record<string, string | undefined> = process.env): DashboardConfig {
   const doc = parse(text) as unknown;
   const errors: string[] = [];
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
@@ -106,8 +108,17 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     if (glances && !/^https?:\/\//.test(glances)) return void errors.push(`hosts[${i}] (${name}): glances must be an http(s) URL`);
     const linkMbit = h.link_mbit == null ? 1000 : Number(h.link_mbit);
     if (!(linkMbit > 0)) return void errors.push(`hosts[${i}] (${name}): link_mbit must be a positive number`);
+    // Glances login: the password lives in the environment (.env), services.yaml only names the variable
+    let glancesAuth: string | null = null;
+    const passwordEnv = asText(h.glances_password_env);
+    if (passwordEnv) {
+      if (!glances) return void errors.push(`hosts[${i}] (${name}): glances_password_env needs a glances URL`);
+      const password = env[passwordEnv];
+      if (!password) return void errors.push(`hosts[${i}] (${name}): glances_password_env names ${passwordEnv}, which is not set in the environment (.env)`);
+      glancesAuth = `Basic ${Buffer.from(`${asText(h.glances_user) || "glances"}:${password}`, "utf8").toString("base64")}`;
+    } else if (asText(h.glances_user)) warn(`[config] hosts[${i}] (${name}): glances_user is ignored without glances_password_env`);
     hosts.push({
-      name, glances, linkMbit, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
+      name, glances, linkMbit, glancesAuth, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
       monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
       group: asText(h.group) || null, kind: asText(h.kind) || null, via: asText(h.via) || null,
     });

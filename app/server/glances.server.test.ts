@@ -8,12 +8,13 @@ const answers: Record<number, Record<string, unknown>> = {
   4: { quicklook: { cpu: 21, mem: 60 }, fs: [{ mnt_point: "/", percent: 70 }], network: [{ interface_name: "eth0", bytes_recv_rate_per_sec: mbit(200), bytes_sent_rate_per_sec: mbit(20) }] },
 };
 
-/** A Glances that serves only the given API versions; records the paths asked for. */
-function serve(versions: number[]) {
+/** A Glances that serves only the given API versions, behind a login when `login` is set; records the paths asked for. */
+function serve(versions: number[], login: string | null = null) {
   const asked: string[] = [];
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init?: { headers?: Record<string, string> }) => {
     const path = new URL(url).pathname;
     asked.push(path);
+    if (login && init?.headers?.authorization !== login) return new Response("", { status: 401 });
     const [, , v, plugin] = path.split("/");
     const body = versions.includes(Number(v)) ? answers[Number(v)]?.[plugin] : undefined;
     return body === undefined ? new Response("{\"detail\":\"Not Found\"}", { status: 404 }) : Response.json(body);
@@ -22,7 +23,7 @@ function serve(versions: number[]) {
 }
 
 let n = 0;
-const host = (): HostConfig => ({ name: `host-${++n}`, glances: `http://10.0.0.${n}:61208`, disk: "/", iface: null, linkMbit: 1000 }) as HostConfig;
+const host = (glancesAuth: string | null = null): HostConfig => ({ name: `host-${++n}`, glances: `http://10.0.0.${n}:61208`, disk: "/", iface: null, linkMbit: 1000, glancesAuth }) as HostConfig;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -62,5 +63,29 @@ describe("host-metrics: Glances API version detection", () => {
     const [r] = await readHosts([host()]);
     expect(r.error).toMatch(/HTTP 500/);
     expect(asked.every((p) => p.startsWith("/api/5/"))).toBe(true);
+  });
+});
+
+describe("host-metrics: Glances login", () => {
+  const login = `Basic ${Buffer.from("glances:pw").toString("base64")}`;
+
+  it("sends the login and reads the metrics", async () => {
+    serve([5], login);
+    const [r] = await readHosts([host(login)]);
+    expect(r.metrics).toMatchObject({ cpu: 12 });
+  });
+
+  it("Login needed but not configured: error says so, no fallback to v4", async () => {
+    const asked = serve([5, 4], login);
+    const [r] = await readHosts([host()]);
+    expect(r.metrics).toBeNull();
+    expect(r.error).toMatch(/HTTP 401: Glances wants a login; set glances_password_env/);
+    expect(asked.every((p) => p.startsWith("/api/5/"))).toBe(true);
+  });
+
+  it("Wrong password: error says Glances refused it", async () => {
+    serve([5], login);
+    const [r] = await readHosts([host(`Basic ${Buffer.from("glances:nope").toString("base64")}`)]);
+    expect(r.error).toMatch(/HTTP 401: Glances refused the user name or password/);
   });
 });
