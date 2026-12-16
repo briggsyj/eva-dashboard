@@ -14,7 +14,7 @@ if (major < 22 || (major === 22 && minor < 18)) {
 
 const { parseConfig } = await import("../app/server/config.server.ts");
 const { parsePage, parseHeartbeats } = await import("../app/server/kuma-normalize.ts");
-const { parseGlances } = await import("../app/server/glances-parse.ts");
+const { parseGlances, netRates, GLANCES_APIS } = await import("../app/server/glances-parse.ts");
 
 const CONFIG_PATH = process.env.CONFIG_PATH ?? "./services.yaml";
 const KUMA_URL = (process.env.KUMA_URL ?? "http://localhost:3001").replace(/\/+$/, "");
@@ -135,8 +135,28 @@ if (config) {
     head(`Glances  ${h.name}  ${h.glances}`);
     const raw = {};
     let reachable = true;
-    for (const ep of ["quicklook", "fs", "network"]) {
-      const url = `${h.glances}/api/4/${ep}`;
+    let api = null;
+    // Find the API version the way the app does: newest first, next one on a 404.
+    for (const v of GLANCES_APIS) {
+      const url = `${h.glances}/api/${v}/quicklook`;
+      try {
+        raw.quicklook = await getJson(url, GLANCES_TIMEOUT);
+        api = v;
+        break;
+      } catch (e) {
+        if (errText(e) === "HTTP 404") continue;
+        fail(`${h.name}: ${url}: ${errText(e)}`);
+        reachable = false;
+        break;
+      }
+    }
+    if (reachable && api == null) {
+      fail(`${h.name}: no Glances REST API v${GLANCES_APIS.join(" or v")} at ${h.glances} (every /api/<version>/quicklook answered 404)`);
+      reachable = false;
+    }
+    if (reachable) info(`Glances REST API v${api}`);
+    for (const ep of reachable ? ["fs", "network"] : []) {
+      const url = `${h.glances}/api/${api}/${ep}`;
       try {
         raw[ep] = await getJson(url, GLANCES_TIMEOUT);
       } catch (e) {
@@ -150,28 +170,32 @@ if (config) {
     const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
     const q = raw.quicklook;
-    for (const f of ["cpu", "mem"]) if (!q || typeof q !== "object" || !isNum(q[f])) fail(`${h.name}: /api/4/quicklook has no numeric "${f}"`);
+    for (const f of ["cpu", "mem"]) if (!q || typeof q !== "object" || !isNum(q[f])) fail(`${h.name}: /api/${api}/quicklook has no numeric "${f}"`);
 
     const mounts = Array.isArray(raw.fs) ? raw.fs : [];
-    if (!Array.isArray(raw.fs)) fail(`${h.name}: /api/4/fs is not a list`);
-    else if (!mounts.every((m) => typeof m?.mnt_point === "string" && isNum(m?.percent))) fail(`${h.name}: /api/4/fs entries lack "mnt_point" or numeric "percent"`);
+    if (!Array.isArray(raw.fs)) fail(`${h.name}: /api/${api}/fs is not a list`);
+    else if (!mounts.every((m) => typeof m?.mnt_point === "string" && isNum(m?.percent))) fail(`${h.name}: /api/${api}/fs entries lack "mnt_point" or numeric "percent"`);
     else if (!mounts.some((m) => m.mnt_point === h.disk)) fail(`${h.name}: disk "${h.disk}" is not a mount point Glances reports; it reports: ${mounts.map((m) => m.mnt_point).join(", ") || "none"}`);
 
     const nets = Array.isArray(raw.network) ? raw.network : [];
-    const netFields = ["interface_name", "bytes_recv_rate_per_sec", "bytes_sent_rate_per_sec"];
-    if (!Array.isArray(raw.network)) fail(`${h.name}: /api/4/network is not a list`);
+    const netFields = api === 5 ? ["interface_name", "bytes_recv", "bytes_sent"] : ["interface_name", "bytes_recv_rate_per_sec", "bytes_sent_rate_per_sec"];
+    if (!Array.isArray(raw.network)) fail(`${h.name}: /api/${api}/network is not a list`);
     else {
-      for (const f of netFields) if (!nets.some((n) => n && f in n)) fail(`${h.name}: /api/4/network entries have no "${f}"`);
+      for (const f of netFields) if (!nets.some((n) => n && f in n)) fail(`${h.name}: /api/${api}/network entries have no "${f}"`);
       const names = nets.map((n) => n?.interface_name).filter(Boolean);
       if (h.iface && !names.includes(h.iface)) fail(`${h.name}: interface "${h.iface}" not found; Glances reports: ${names.join(", ") || "none"}`);
     }
 
-    const r = parseGlances(raw.quicklook, raw.fs, raw.network, { disk: h.disk, iface: h.iface, linkMbit: h.linkMbit });
+    const r = parseGlances(raw.quicklook, raw.fs, raw.network, { disk: h.disk, iface: h.iface, linkMbit: h.linkMbit, api });
     const f1 = (v, unit = "%") => (v == null ? "—" : `${v.toFixed(1)}${unit}`);
     if (fails.length === before) ok(`${h.name}: all fields present`);
     info(`CPU ${f1(r.cpu)}  RAM ${f1(r.mem)}  DISK ${h.disk} ${f1(r.disk)}  DOWN ${f1(r.rxMbit, " Mbit/s")}  UP ${f1(r.txMbit, " Mbit/s")}  NET ${f1(r.net)} of ${h.linkMbit} Mbit`);
     if (!h.iface) {
-      const busiest = [...nets].filter((n) => n?.interface_name !== "lo").sort((a, b) => (b.bytes_recv_rate_per_sec ?? 0) + (b.bytes_sent_rate_per_sec ?? 0) - (a.bytes_recv_rate_per_sec ?? 0) - (a.bytes_sent_rate_per_sec ?? 0))[0];
+      const total = (n) => {
+        const r = netRates(n, api);
+        return (r.rx ?? 0) + (r.tx ?? 0);
+      };
+      const busiest = [...nets].filter((n) => n?.interface_name !== "lo").sort((a, b) => total(b) - total(a))[0];
       if (busiest?.interface_name) info(`network: busiest interface right now is ${busiest.interface_name}; set \`interface:\` to pin it`);
     }
   }

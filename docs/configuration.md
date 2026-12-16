@@ -88,7 +88,7 @@ Most NAS systems (Synology, QNAP, TrueNAS, Unraid) can run the Glances compose f
       - /path/to/data:/path/to/data:ro    # e.g. /volume1 on Synology, /mnt/tank on TrueNAS
 ```
 
-Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/4/quicklook` should return JSON.
+Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/5/quicklook` (Glances 5) or `/api/4/quicklook` (Glances 4) should return JSON. Glances' `--password` login is not supported, so run it without one on your LAN.
 
 ## The setup check
 

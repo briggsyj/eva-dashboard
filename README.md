@@ -113,7 +113,7 @@ The dashboard reads the published status page whose slug is `STATUS_SLUG` (its U
 
 ### Glances
 
-Run Glances' web server (port 61208) on each machine you want metrics for, and put that machine's LAN address in its `glances:` field, even for the machine running the dashboard (inside the container, `127.0.0.1` is the container). On a Linux machine with Docker:
+Run Glances' web server (port 61208, Glances 5 or 4, detected by itself, without `--password`) on each machine you want metrics for, and put that machine's LAN address in its `glances:` field, even for the machine running the dashboard (inside the container, `127.0.0.1` is the container). On a Linux machine with Docker:
 
 ```yaml
 services:
