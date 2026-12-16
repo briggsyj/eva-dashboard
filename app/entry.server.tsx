@@ -1,12 +1,19 @@
-import { getConfig } from "./server/config.server";
-import { startSampling } from "./server/glances.server";
+import { getConfig, onConfigChange, watchConfig } from "./server/config.server";
+import { restartSampling } from "./server/glances.server";
+import { resetTouchIconCache } from "./server/favicon.server";
 
-// Read services.yaml and begin CPU sampling when the server starts, so a bad file shows in the logs at once.
+// Read services.yaml when the server starts, so a bad file shows in the logs at once, then watch it for edits.
+// Each newly loaded config restarts CPU sampling for its machines and drops the cached favicon.
+onConfigChange((c) => {
+  restartSampling(c.hosts);
+  resetTouchIconCache();
+});
 try {
-  startSampling(getConfig().hosts);
-} catch (e) {
-  console.error(`[config] ${e instanceof Error ? e.message : e}`);
+  getConfig();
+} catch {
+  // already logged; the watcher picks up the fixed file
 }
+watchConfig();
 
 import { PassThrough } from "node:stream";
 

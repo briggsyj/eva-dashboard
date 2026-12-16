@@ -19,12 +19,13 @@ Set these in `.env` next to `docker-compose.yml`. All are optional; compose pass
 | `POLL_SYSTEM_MS` | `10000` | How often open pages refresh machine metrics |
 | `POLL_PAGE_MS` | `300000` | How often the server re-reads the status page's monitor list |
 | `CHECK_INTERVAL_MS` | `60000` | How often the server runs the URL checks |
+| `CONFIG_WATCH_MS` | `2000` | How often the server looks for changes to `services.yaml` and the favicon file |
 | `SYSTEM_SAMPLE_MS` | `10000` | CPU history sample interval |
 | `ICON_CACHE_DIR` | OS temp dir + `/eva-dashboard-icons` | Where downloaded `sh-`/`hl-` icons are kept; mount a volume here to keep them when the container is re-created |
 
 ## services.yaml
 
-The file is read once when the container starts. After an edit, run `docker compose restart`. If the file has a mistake, the page shows an error and `docker compose logs dashboard` lists every problem at once.
+Edits apply live, with no restart: see [Live reload](#live-reload). If the file has a mistake, the page says so and `docker compose logs dashboard` lists every problem at once.
 
 ### Top level
 
@@ -105,6 +106,17 @@ hosts:
 services:
   - { name: Wiki, icon: mdi-book-open-variant, description: Hosted wiki, group: Infra, url: "https://example.github.io/wiki/", check: url }
 ```
+
+## Live reload
+
+The dashboard watches `services.yaml`, and the `favicon:` file if it names one, like Caddy with `--watch`. Save the file and the server loads it within a few seconds; open tabs update by themselves at their next status poll (every 30 s by default, `POLL_HEARTBEAT_MS`).
+
+- A new file is checked before it is used. If it has mistakes, the dashboard keeps running the last good config, logs every problem, and shows a "services.yaml has errors" notice until you fix the file.
+- If the file is broken when the container starts, the page shows the error and tries again every 30 s; fixing the file brings it up, no restart needed.
+- Changes to machines restart the Glances sampling, and a new favicon is picked up by the tab without clearing the browser cache.
+- The check runs every 2 s (`CONFIG_WATCH_MS` sets another interval in milliseconds).
+
+Mount the folder that holds `services.yaml`, not the file on its own. Many editors (vim, VS Code, most GUI editors) save by writing a new file and renaming it over the old one, and a single-file bind mount keeps showing the container the old file until a restart. A folder mount such as `./config:/config:ro` sees every save.
 
 ## Glances login
 

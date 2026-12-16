@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { parse } from "yaml";
 import * as simpleIcons from "simple-icons";
 import * as mdiIcons from "@mdi/js";
@@ -254,19 +255,118 @@ export function faviconKind(v: string): "data" | "url" | "file" | null {
   return /\.(svg|png|jpe?g|ico)$/i.test(v) ? "file" : null;
 }
 
-let cached: DashboardConfig | null = null;
+/** Path of services.yaml: CONFIG_PATH, or ./services.yaml. */
+export const configPath = () => process.env.CONFIG_PATH ?? "./services.yaml";
 
-/** Read once per process: edit services.yaml, then restart the container. */
-export function getConfig(): DashboardConfig {
-  if (cached) return cached;
-  const file = process.env.CONFIG_PATH ?? "./services.yaml";
-  let text: string;
+/** The running config (last good one), its version (bumped on every successful load) and the latest load error. */
+const state: { config: DashboardConfig | null; version: number; error: string | null } = { config: null, version: 0, error: null };
+const listeners = new Set<(c: DashboardConfig) => void>();
+
+/** Run fn with every newly loaded config (also the first). Returns a function that removes it. */
+export function onConfigChange(fn: (c: DashboardConfig) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/**
+ * Read and validate services.yaml. A valid file replaces the running config; an invalid one is logged
+ * and the last good config stays in use. Returns whether the file was valid.
+ */
+export function reloadConfig(): boolean {
+  const file = configPath();
+  let next: DashboardConfig;
   try {
-    text = fs.readFileSync(file, "utf8");
+    let text: string;
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch (e) {
+      throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : e}`);
+    }
+    next = parseConfig(text);
   } catch (e) {
-    throw new Error(`cannot read ${file}: ${e instanceof Error ? e.message : e}`);
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg !== state.error) console.error(`[config] ${msg}${state.config ? "\n[config] keeping the last good config" : ""}`);
+    state.error = msg;
+    return false;
   }
-  cached = parseConfig(text);
-  console.log(`[config] ${cached.services.length} services in ${cached.groups.length} groups from ${file}`);
-  return cached;
+  const reloaded = state.config !== null;
+  state.config = next;
+  state.error = null;
+  state.version++;
+  console.log(`[config] ${reloaded ? "reloaded: " : ""}${next.services.length} services in ${next.groups.length} groups from ${file}`);
+  for (const fn of listeners) {
+    try {
+      fn(next);
+    } catch (e) {
+      console.error(`[config] ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  return true;
+}
+
+/** The running config. Until a valid file has been read, each call tries again and throws the error. */
+export function getConfig(): DashboardConfig {
+  if (!state.config) reloadConfig();
+  if (state.config) return state.config;
+  throw new Error(state.error ?? "services.yaml not loaded");
+}
+
+/** Version of the running config (0 = none yet) and the error in the file on disk, if any. */
+export function configStatus(): { version: number; error: string | null } {
+  return { version: state.version, error: state.error };
+}
+
+/** The files a reload depends on: services.yaml and a favicon file next to it. */
+function watchedFiles(): string[] {
+  const files = [configPath()];
+  const favicon = state.config?.favicon;
+  if (favicon && faviconKind(favicon) === "file") files.push(path.resolve(path.dirname(configPath()), favicon));
+  return files;
+}
+
+function fingerprint(files: string[]): string {
+  return files
+    .map((f) => {
+      try {
+        const s = fs.statSync(f);
+        return `${f}:${s.ino}:${s.size}:${s.mtimeMs}`;
+      } catch {
+        return `${f}:missing`;
+      }
+    })
+    .join("|");
+}
+
+let watcher: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Live reload, like Caddy's --watch: check services.yaml and the favicon file every intervalMs (stat polling
+ * works on bind mounts and network shares where file events go missing), and reload once a change has held
+ * still for one more check, so a half-written file is not read.
+ */
+export function watchConfig(intervalMs = Number(process.env.CONFIG_WATCH_MS ?? 2_000)): () => void {
+  if (watcher) return stopWatching;
+  let seen = fingerprint(watchedFiles());
+  let pending: string | null = null;
+  watcher = setInterval(() => {
+    const now = fingerprint(watchedFiles());
+    if (now === seen) {
+      pending = null;
+      return;
+    }
+    if (now !== pending) {
+      pending = now; // changed; wait one more check for it to settle
+      return;
+    }
+    pending = null;
+    reloadConfig();
+    seen = fingerprint(watchedFiles()); // the favicon file may have changed with the config
+  }, intervalMs);
+  watcher.unref();
+  return stopWatching;
+}
+
+function stopWatching() {
+  if (watcher) clearInterval(watcher);
+  watcher = null;
 }

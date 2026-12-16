@@ -1,5 +1,5 @@
 # Dashboard content: an example to edit. It goes in config/services.yaml next to docker-compose.yml.
-# Replace the .lan addresses with yours, then `docker compose restart` to apply.
+# Replace the .lan addresses with yours. Saved edits apply by themselves within seconds.
 # Every option: docs/configuration.md. Check it with: docker compose exec dashboard npm run check
 #
 # Status lights come from one of two places, per entry:

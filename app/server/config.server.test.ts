@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "./config.server";
 
 const svc = (o: Record<string, unknown> = {}) => ({ name: "Frigate", icon: "frigate", description: "Cameras", group: "Life", url: "http://home.lan:5000", ...o });
@@ -231,15 +231,16 @@ describe("Config file location and lifetime (getConfig)", () => {
     vi.resetModules();
   });
 
-  it("reads CONFIG_PATH once; an edit needs a restart", async () => {
+  it("reads CONFIG_PATH once and caches it until a reload", async () => {
     const file = path.join(dir, "services.yaml");
     fs.writeFileSync(file, yaml({ title: "FIRST", services: [svc()] }));
     vi.stubEnv("CONFIG_PATH", file);
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const { getConfig } = await import("./config.server");
+    const { getConfig, configStatus } = await import("./config.server");
     expect(getConfig().title).toBe("FIRST");
     fs.writeFileSync(file, yaml({ title: "SECOND", services: [svc()] }));
     expect(getConfig().title).toBe("FIRST");
+    expect(configStatus()).toEqual({ version: 1, error: null });
   });
 
   it("Default path: ./services.yaml", async () => {
@@ -254,6 +255,96 @@ describe("Config file location and lifetime (getConfig)", () => {
     vi.stubEnv("CONFIG_PATH", file);
     const { getConfig } = await import("./config.server");
     expect(() => getConfig()).toThrow(new RegExp(`cannot read ${file}: .*ENOENT`));
+  });
+});
+
+describe("Live reload (watchConfig)", () => {
+  let dir: string;
+  let file: string;
+  let stop: (() => void) | undefined;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "eva-watch-"));
+    file = path.join(dir, "services.yaml");
+    vi.stubEnv("CONFIG_PATH", file);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    stop?.();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+  /** Two checks: one sees the change, the next sees it has settled. */
+  const settle = () => vi.advanceTimersByTime(2_000 * 2);
+
+  async function start(doc: object | string) {
+    fs.writeFileSync(file, typeof doc === "string" ? doc : yaml(doc));
+    const mod = await import("./config.server");
+    const seen: string[] = [];
+    mod.onConfigChange((c) => seen.push(c.title));
+    try {
+      mod.getConfig();
+    } catch {
+      // invalid at start
+    }
+    stop = mod.watchConfig(2_000);
+    return { ...mod, seen };
+  }
+
+  it("Edit without restart: a valid edit replaces the config and bumps the version", async () => {
+    const { getConfig, configStatus, seen } = await start({ title: "FIRST", services: [svc()] });
+    fs.writeFileSync(file, yaml({ title: "SECOND", services: [svc(), svc({ name: "Two" })] }));
+    settle();
+    expect(getConfig().title).toBe("SECOND");
+    expect(configStatus()).toEqual({ version: 2, error: null });
+    expect(seen).toEqual(["FIRST", "SECOND"]);
+  });
+
+  it("does not read a file that is still changing", async () => {
+    const { getConfig } = await start({ title: "FIRST", services: [svc()] });
+    fs.writeFileSync(file, "services:\n  - { name: Half");
+    vi.advanceTimersByTime(2_000);
+    fs.writeFileSync(file, yaml({ title: "DONE", services: [svc()] }));
+    vi.advanceTimersByTime(2_000);
+    expect(getConfig().title).toBe("FIRST");
+    vi.advanceTimersByTime(2_000);
+    expect(getConfig().title).toBe("DONE");
+  });
+
+  it("Invalid edit: keeps the last good config and reports the error until fixed", async () => {
+    const { getConfig, configStatus } = await start({ title: "GOOD", services: [svc()] });
+    fs.writeFileSync(file, yaml({ title: "BAD", services: [svc({ url: "not a url" })] }));
+    settle();
+    expect(getConfig().title).toBe("GOOD");
+    expect(configStatus().version).toBe(1);
+    expect(configStatus().error).toContain("services.yaml has 1 problem");
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("keeping the last good config"));
+    fs.writeFileSync(file, yaml({ title: "FIXED", services: [svc()] }));
+    settle();
+    expect(getConfig().title).toBe("FIXED");
+    expect(configStatus()).toEqual({ version: 2, error: null });
+  });
+
+  it("Invalid at start: fixing the file brings the config up", async () => {
+    const { getConfig, configStatus } = await start("title: x\n");
+    expect(() => getConfig()).toThrow("services.yaml must contain a top-level `services:` list");
+    expect(configStatus().version).toBe(0);
+    fs.writeFileSync(file, yaml({ title: "UP", services: [svc()] }));
+    settle();
+    expect(getConfig().title).toBe("UP");
+  });
+
+  it("Favicon edit: a change to the favicon file reloads", async () => {
+    const icon = path.join(dir, "favicon.svg");
+    fs.writeFileSync(icon, "<svg xmlns='http://www.w3.org/2000/svg'/>");
+    const { configStatus, seen } = await start({ title: "ICON", favicon: "favicon.svg", services: [svc()] });
+    fs.writeFileSync(icon, "<svg xmlns='http://www.w3.org/2000/svg'><rect width='1' height='1'/></svg>");
+    settle();
+    expect(configStatus().version).toBe(2);
+    expect(seen).toEqual(["ICON", "ICON"]);
   });
 });
 

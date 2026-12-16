@@ -151,11 +151,7 @@ Open `http://<your-server>:8088/` on any device on your network. It is meant to 
 
 **Status** follows Kuma and the URL checks. A banner shows the worst state across all monitors: ALERT (a monitor is down), PENDING (Kuma is retrying one), STANDBY (one is in Kuma maintenance, or has sent no heartbeat for 10 minutes, which is how a paused monitor looks), or ALL NOMINAL. Pause a monitor or schedule maintenance in Kuma for expected outages; they show as STANDBY and the page stays calm.
 
-**After editing `config/services.yaml`**, restart the container. No rebuild or pull is needed:
-
-```bash
-docker compose restart
-```
+**After editing `config/services.yaml`**, just save it. The dashboard picks up the change within seconds and open pages follow at their next refresh. A file with mistakes is not used: the page keeps the last good config and shows a notice listing the problems (see [Live reload](docs/configuration.md#live-reload)).
 
 **To check the setup** after installing, or after changing Kuma or `services.yaml`. It reports wrong slugs, misspelt monitor names, failing URL checks, missing disks and unreachable Glances:
 
@@ -171,7 +167,7 @@ docker compose pull && docker compose up -d
 
 To stay on one release, set `EVA_TAG=1.1.0` (for example) in `.env`.
 
-**Coming from a version before 1.6?** Older compose files mount `services.yaml` (and `favicon.svg`) as single files. They still work. To move to the folder layout, put those files in `config/`, replace the file mounts with `- ./config:/config:ro`, and run `docker compose up -d`.
+**Coming from a version before 1.6?** Older compose files mount `services.yaml` (and `favicon.svg`) as single files. They still work, but live reload can miss edits to a single-file mount. To move to the folder layout, put those files in `config/`, replace the file mounts with `- ./config:/config:ro`, and run `docker compose up -d`.
 
 ## Security
 

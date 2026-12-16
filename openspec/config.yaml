@@ -5,7 +5,7 @@ context: |
   Two jobs: quicklinks to services for non-technical household users (first priority), and status.
   Status comes from Uptime Kuma's public status-page endpoints (never its Socket.io API, never changes to Kuma), or from opt-in URL checks (`check:`) the dashboard's server runs itself; Kuma is optional.
   Machine metrics come from the Glances REST API, v5 or v4 (detected per machine); optional HTTP Basic login with the password from the environment, never in services.yaml. Users run any number of machines with any names (mini PCs, NAS boxes, clusters, VMs); docs, examples and code must not assume a particular host, vendor or count.
-  services.yaml is read once at container start; changes need a restart, not a rebuild.
+  services.yaml is watched and reloaded live (last good config kept when an edit is invalid); no restart or rebuild needed.
   Stack is React Router v7 framework mode (SSR); not Next.js, not a separate API server.
   UI uses EVA-UI components copied into app/components/evangelion (original theme); avoid ones needing @ui-sdk/react.
   Kuma's maintenance state, and a monitor silent for 10 minutes (paused: the public API has no paused flag), are shown as standby.

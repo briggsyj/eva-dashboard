@@ -1,8 +1,8 @@
 # eva-dashboard on any machine with Docker. Layout:
 #   docker-compose.yml   this file
 #   .env                 settings (from .env.example); optional if you use no Kuma and the defaults
-#   config/              mounted read-only at /config
-#     services.yaml      what the page shows
+#   config/              mounted read-only at /config (a folder, so live reload sees every save)
+#     services.yaml      what the page shows; edits apply live, no restart
 #     favicon.svg        optional, see `favicon:` in services.yaml
 #
 #   docker compose up -d                          start (and start again after a reboot)
