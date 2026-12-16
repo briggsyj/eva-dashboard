@@ -130,12 +130,12 @@ describe("Service monitor matching", () => {
 describe("Machines", () => {
   it("Minimal machine: monitor by name, no Glances, defaults", () => {
     const [h] = load({ hosts: [{ name: "server-1" }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "server-1", monitor: "server-1", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000, group: null, kind: null, via: null });
+    expect(h).toEqual({ name: "server-1", monitor: "server-1", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000, group: null, kind: null, via: null, glancesAuth: null });
   });
 
   it("reads the optional settings", () => {
     const [h] = load({ hosts: [{ name: "storage", glances: "http://storage.lan:61208/", disk: "/mnt/data", interface: "eth0", link_mbit: 2500, monitor: false, group: " proxmox ", kind: "server" }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "storage", monitor: null, glances: "http://storage.lan:61208", hasGlances: true, disk: "/mnt/data", iface: "eth0", linkMbit: 2500, group: "proxmox", kind: "server", via: null });
+    expect(h).toEqual({ name: "storage", monitor: null, glances: "http://storage.lan:61208", hasGlances: true, disk: "/mnt/data", iface: "eth0", linkMbit: 2500, group: "proxmox", kind: "server", via: null, glancesAuth: null });
   });
 
   it.each([[{ name: "storage", glances: "storage.lan:61208" }], [{ name: "storage", link_mbit: 0 }]])("Invalid machine: %j", (host) => {
@@ -218,5 +218,32 @@ describe("Config file location and lifetime (getConfig)", () => {
     vi.stubEnv("CONFIG_PATH", file);
     const { getConfig } = await import("./config.server");
     expect(() => getConfig()).toThrow(new RegExp(`cannot read ${file}: .*ENOENT`));
+  });
+});
+
+describe("Glances login", () => {
+  const withHost = (h: Record<string, unknown>, env: Record<string, string | undefined>) =>
+    parseConfig(yaml({ hosts: [{ name: "server-1", glances: "http://10.0.0.1:61208", ...h }], services: [svc()] }), () => {}, env);
+  const basic = (s: string) => `Basic ${Buffer.from(s).toString("base64")}`;
+
+  it("no glances_password_env: no login", () => {
+    expect(withHost({}, {}).hosts[0].glancesAuth).toBeNull();
+  });
+
+  it("reads the password from the named environment variable, user glances by default", () => {
+    expect(withHost({ glances_password_env: "GLANCES_PASSWORD_SERVER1" }, { GLANCES_PASSWORD_SERVER1: "s3cret:é" }).hosts[0].glancesAuth).toBe(basic("glances:s3cret:é"));
+  });
+
+  it("glances_user sets the user name", () => {
+    expect(withHost({ glances_password_env: "P", glances_user: "admin" }, { P: "x" }).hosts[0].glancesAuth).toBe(basic("admin:x"));
+  });
+
+  it("Variable not set: a config error naming it, not the password", () => {
+    expect(() => withHost({ glances_password_env: "GLANCES_PASSWORD_SERVER1" }, {})).toThrow(/GLANCES_PASSWORD_SERVER1, which is not set/);
+  });
+
+  it("the login never reaches the page's host list", async () => {
+    const cfg = withHost({ glances_password_env: "P" }, { P: "x" });
+    expect(JSON.stringify(cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })))).not.toMatch(/Basic/);
   });
 });

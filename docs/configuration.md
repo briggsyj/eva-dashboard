@@ -53,6 +53,8 @@ Kuma monitors on the status page that no service refers to appear under **UNLIST
 | --- | --- | --- |
 | `name` | (required) | Any name |
 | `glances` | none | Glances REST address, e.g. `http://192.168.1.10:61208`. Without it the machine shows only its Kuma status |
+| `glances_password_env` | none | Name of the environment variable (in `.env`) that holds the Glances password, when Glances runs with `--password`. See [Glances login](#glances-login) |
+| `glances_user` | `glances` | Glances user name, with `glances_password_env` |
 | `monitor` | the name | Kuma monitor that says whether the machine is reachable |
 | `disk` | `/` | Mount point to report |
 | `interface` | the busiest | Network interface to report |
@@ -78,6 +80,26 @@ Use each machine's LAN address for `glances`, including the machine that runs th
 
 `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached in `ICON_CACHE_DIR`, so phones and laptops never fetch them from the internet. The machine running the dashboard needs internet access for that first download. An unknown name is logged and shown as a placeholder.
 
+## Glances login
+
+When Glances runs with `--password`, it answers HTTP 401 without a login and the dashboard reports that machine with no metrics and the error. To log in (HTTP Basic, Glances 4 and 5):
+
+1. Put the password in `.env`, next to `docker-compose.yml`, under any variable name:
+
+   ```bash
+   GLANCES_PASSWORD_SERVER1=the-glances-password
+   ```
+
+2. Name that variable on the machine in `services.yaml` (add `glances_user:` if the user is not `glances`):
+
+   ```yaml
+   - { name: server-1, glances: "http://192.168.1.10:61208", glances_password_env: GLANCES_PASSWORD_SERVER1 }
+   ```
+
+3. `docker compose up -d` to load the new `.env`, then `docker compose exec dashboard npm run check:kuma` should say `Glances REST API v5, logged in`.
+
+If the variable is not set, the dashboard does not start and says which variable is missing. The password never reaches the browser. Over plain `http://` it crosses your LAN readable, as Glances' own web UI does.
+
 ## Glances on a NAS
 
 Most NAS systems (Synology, QNAP, TrueNAS, Unraid) can run the Glances compose from the README in their container app. Glances only sees the disks mounted into its container, so add the data volume you want reported, read-only, at the same path:
@@ -88,7 +110,7 @@ Most NAS systems (Synology, QNAP, TrueNAS, Unraid) can run the Glances compose f
       - /path/to/data:/path/to/data:ro    # e.g. /volume1 on Synology, /mnt/tank on TrueNAS
 ```
 
-Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/5/quicklook` (Glances 5) or `/api/4/quicklook` (Glances 4) should return JSON. Glances' `--password` login is not supported, so run it without one on your LAN.
+Then set that machine's `disk:` to the same path in `services.yaml`. In a browser, `http://<machine-ip>:61208/api/5/quicklook` (Glances 5) or `/api/4/quicklook` (Glances 4) should return JSON.
 
 ## The setup check
 

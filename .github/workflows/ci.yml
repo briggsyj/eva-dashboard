@@ -77,7 +77,7 @@ jobs:
       - name: Smoke test (container starts, turns healthy, serves the page)
         run: |
           docker run -d --name eva -p 8088:8088 \
-            -e KUMA_URL=http://127.0.0.1:9 \
+            -e KUMA_URL=http://127.0.0.1:9 -e MOCK_GLANCES_PASSWORD=mock \
             -v "$PWD/mock/services.yaml:/config/services.yaml:ro" eva-dashboard:ci
           for _ in $(seq 1 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' eva)" = healthy ] && break

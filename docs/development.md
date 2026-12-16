@@ -39,7 +39,7 @@ npm test
 The setup check also works against the mock:
 
 ```bash
-CONFIG_PATH=mock/services.yaml KUMA_URL=http://127.0.0.1:3399 npm run check:kuma
+MOCK_GLANCES_PASSWORD=mock CONFIG_PATH=mock/services.yaml KUMA_URL=http://127.0.0.1:3399 npm run check:kuma
 ```
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) before they are built: see [AGENTS.md](../AGENTS.md). How the app behaves is specified in [openspec/specs/](../openspec/specs/).
