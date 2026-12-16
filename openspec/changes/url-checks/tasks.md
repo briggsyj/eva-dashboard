@@ -5,5 +5,5 @@
 - [x] 1.3 Config: `check` on services, hosts, internet; validation; tests
 - [x] 1.4 Status: merge checks into `/api/status`; `ref` look-ups in the page; Kuma optional
 - [x] 1.5 Setup check: run URL checks, skip Kuma when unset
-- [ ] 1.6 Mock, sample services.yaml, docs, Dockerfile, compose, openspec/config.yaml
-- [ ] 1.7 Typecheck, tests, look at it against the mock
+- [x] 1.6 Mock, sample services.yaml, docs, Dockerfile, compose, openspec/config.yaml
+- [x] 1.7 Typecheck, tests, look at it against the mock

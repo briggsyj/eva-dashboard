@@ -1,50 +1,58 @@
-# Dashboard content. Edit (replace the .lan addresses with yours), then `docker compose restart` to apply.
-title: HOME // STATUS
+# Dashboard content: an example to edit. It goes in config/services.yaml next to docker-compose.yml.
+# Replace the .lan addresses with yours, then `docker compose restart` to apply.
+# Every option: docs/configuration.md. Check it with: docker compose exec dashboard npm run check
+#
+# Status lights come from one of two places, per entry:
+#   Uptime Kuma (default)  the Kuma monitor with the entry's name; `monitor: "Other name"` when they differ
+#   check:                 the dashboard requests a URL itself every minute; any answer below HTTP 500 is up
+#   monitor: false         no light at all
 
-# Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
+# ---- page ----
+title: HOME // STATUS            # browser tab; also the hero nameplate unless `site:` is set
+# site: HOME LAB                 # hero nameplate
+# favicon: favicon.svg           # tab and home-screen icon: a file in config/, or an http(s) URL
+# network: HOME-NET              # label of the map's centre
+
+# ---- internet latency panel (optional) ----
 internet:
-  monitor: Cloudflare 1.1.1.1
+  check: "https://1.1.1.1"       # Cloudflare; or `monitor: Kuma name` for a Kuma ping monitor
   label: 1.1.1.1
-  warn_ms: 100
+  warn_ms: 200                   # slower than this reads as SLOW (an HTTPS check is slower than a ping)
 
-# Machines: as many as you like, named however you like. monitor = a Kuma ping/TCP monitor for
-#   reachability (default: the name).
-# glances = that machine's Glances REST address (`glances -w`, port 61208). Use LAN addresses, even for the
-#   machine running the dashboard: inside the container, 127.0.0.1 is the container, not that machine.
-# Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
-#   group (hosts with the same group are drawn as one cluster on the map).
-# Check them with: docker compose exec dashboard npm run check:kuma
-# network: HOME-NET   # optional: the label of the map's centre
+# ---- machines on the map (optional): any number, any names ----
+#   glances:   that machine's Glances address (`glances -w`, port 61208). Use LAN addresses, even for the
+#              machine running the dashboard: inside the container, 127.0.0.1 is the container.
+#   optional:  disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
+#              group (same group = one cluster), kind (router, switch, server, nas …),
+#              via (the machine it connects through, or a list: via: [router, vpn]),
+#              glances_password_env (the .env variable holding a Glances password)
 hosts:
-  # optional per host: kind (router, switch, server …) and via (the host it connects through, or a list: via: [router, vpn])
-  - { name: server-1, glances: "http://server-1.lan:61208" }
-  - { name: storage,  glances: "http://storage.lan:61208", disk: /mnt/data }
+  - { name: router,   kind: router, check: "https://192.168.1.1" }   # no Kuma needed: its login page is checked
+  - { name: server-1, glances: "http://server-1.lan:61208", via: router }
+  - { name: storage,  glances: "http://storage.lan:61208", disk: /mnt/data, via: router }
   # - { name: pve-1, glances: "http://pve-1.lan:61208", group: proxmox }
   # - { name: pve-2, glances: "http://pve-2.lan:61208", group: proxmox }
-  # - { name: switch, kind: switch }
-  # - { name: pve-3, kind: server, glances: "http://pve-3.lan:61208", via: switch }
 
+# ---- quicklinks ----
+#   required:  name, icon, description, group, and url (opens it) or copy: "text" (copies it, e.g. a game server)
+#   icon sets by prefix:  immich / si-immich = Simple Icons (simpleicons.org, brand logos)
+#                         sh-prowlarr        = selfh.st icons (selfh.st/icons, self-hosted apps)
+#                         hl-prowlarr        = Dashboard Icons (dashboardicons.com)
+#                         mdi-puzzle         = Material Design Icons (pictogrammers.com/library/mdi)
+#   status:    see the top of this file; `check: url` checks the tile's own url
 services:
-  # name, icon, description, group and url are required.
-  # icon picks a set by prefix, as in Dashy:
-  #   immich or si-immich   Simple Icons (simpleicons.org): brand logos
-  #   hl-prowlarr           Dashboard Icons (dashboardicons.com): self-hosted apps
-  #   sh-prowlarr           selfh.st icons (selfh.st/icons): self-hosted apps
-  #   mdi-puzzle            Material Design Icons (pictogrammers.com/library/mdi): generic symbols
-  # url opens the service; copy: "text" instead makes the tile copy that text (e.g. a game server address).
-  # monitor is optional: the Uptime Kuma monitor name to show status for.
-  #   omitted -> uses `name`;  monitor: false -> no status lamp
-  - { name: Immich,         icon: immich,         description: Photos and videos,      group: Life, url: "http://home.lan:2283" }
-  - { name: Mealie,         icon: sh-mealie,      description: Recipes and meal plans, group: Life, url: "http://home.lan:9925" }
-  - { name: Actual Budget,  icon: sh-actual-budget, description: Household budget,       group: Life, url: "http://home.lan:5006" }
-  - { name: Frigate,        icon: frigate,        description: Camera recordings,      group: Life, url: "http://home.lan:5000" }
-  - { name: Home Assistant, icon: homeassistant,  description: Lights and automation, group: Home, url: "http://home.lan:8123" }
-  - { name: Pi-hole,        icon: pihole,         description: Ad blocking,            group: Home, url: "http://home.lan:8053" }
-  - { name: Vaultwarden,    icon: vaultwarden,    description: Passwords,              group: Home, url: "http://home.lan:8222" }
-  - { name: Paperless-ngx,  icon: sh-paperless-ngx, description: Scanned documents,     group: Home, url: "http://home.lan:8000" }
-  - { name: Nextcloud,      icon: nextcloud,      description: Files and calendar,     group: Home, url: "http://home.lan:8443" }
-  - { name: Proxmox,        icon: proxmox,        description: Virtual machines,      group: Infra, url: "https://home.lan:8006" }
-  - { name: Portainer,      icon: portainer,      description: Containers,             group: Infra, url: "https://home.lan:9443" }
-  - { name: Grafana,        icon: grafana,        description: Graphs and metrics,    group: Infra, url: "http://home.lan:3000" }
-  - { name: Gitea,          icon: gitea,          description: Code hosting,           group: Infra, url: "http://home.lan:3001" }
-  - { name: Uptime Kuma,    icon: uptimekuma,     description: Service monitoring,    group: Infra, url: "http://home.lan:3002", monitor: false }
+  - { name: Immich,         icon: immich,           description: Photos and videos,      group: Life,  url: "http://home.lan:2283" }
+  - { name: Mealie,         icon: sh-mealie,        description: Recipes and meal plans, group: Life,  url: "http://home.lan:9925" }
+  - { name: Actual Budget,  icon: sh-actual-budget, description: Household budget,       group: Life,  url: "http://home.lan:5006" }
+  - { name: Frigate,        icon: frigate,          description: Camera recordings,      group: Life,  url: "http://home.lan:5000" }
+  - { name: Home Assistant, icon: homeassistant,    description: Lights and automation,  group: Home,  url: "http://home.lan:8123" }
+  - { name: Pi-hole,        icon: pihole,           description: Ad blocking,            group: Home,  url: "http://home.lan:8053" }
+  - { name: Vaultwarden,    icon: vaultwarden,      description: Passwords,              group: Home,  url: "http://home.lan:8222" }
+  - { name: Paperless-ngx,  icon: sh-paperless-ngx, description: Scanned documents,      group: Home,  url: "http://home.lan:8000" }
+  - { name: Nextcloud,      icon: nextcloud,        description: Files and calendar,     group: Home,  url: "http://home.lan:8443" }
+  - { name: Proxmox,        icon: proxmox,          description: Virtual machines,       group: Infra, url: "https://home.lan:8006" }
+  - { name: Portainer,      icon: portainer,        description: Containers,             group: Infra, url: "https://home.lan:9443" }
+  - { name: Grafana,        icon: grafana,          description: Graphs and metrics,     group: Infra, url: "http://home.lan:3000" }
+  - { name: Gitea,          icon: gitea,            description: Code hosting,           group: Infra, url: "http://home.lan:3001" }
+  - { name: Docs,           icon: mdi-book-open-variant, description: Family wiki (hosted), group: Infra, url: "https://example.github.io/wiki/", check: url }
+  - { name: Uptime Kuma,    icon: uptimekuma,       description: Service monitoring,     group: Infra, url: "http://home.lan:3002", monitor: false }

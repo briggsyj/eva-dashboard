@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Issues
 
-- **Bugs:** use the bug report form. Include the image tag, what you expected, and the output of `docker compose exec dashboard npm run check:kuma`. Remove your own addresses and host names from anything you paste.
+- **Bugs:** use the bug report form. Include the image tag, what you expected, and the output of `docker compose exec dashboard npm run check`. Remove your own addresses and host names from anything you paste.
 - **Ideas:** use the feature request form and describe the problem before the solution.
 - **Security problems:** don't open a public issue; see [SECURITY.md](SECURITY.md).
 
