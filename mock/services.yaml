@@ -12,19 +12,21 @@ internet:
 # Optional per host: disk (mount point, default /), interface (default: busiest), link_mbit (default 1000),
 #   group (hosts with the same group are drawn as one cluster on the map),
 #   kind (device type shown on the map: router, switch, server …),
-#   via (the host this one connects through; it becomes the hub of a cluster),
+#   via (the host or list of hosts this one connects through; the first becomes the hub of its cluster),
 #   glances_password_env (the environment variable holding the Glances password, for a Glances
 #   started with --password; glances_user, default "glances", sets the user name).
-# Six hosts: a switch with two servers behind it, an access point with a Pi behind it, a storage box,
+# Seven hosts: a switch with two servers and a storage box behind it, an access point with a Pi behind it,
+# a VPN that also reaches the storage box and the Pi,
 # and status-only devices without Glances.
 network: GATEWAY
 hosts:
   - { name: switch, kind: switch }
   - { name: pve-1, kind: server, glances: "http://127.0.0.1:61208", via: switch }
   - { name: pve-2, kind: server, glances: "http://127.0.0.1:61209", via: switch }
-  - { name: storage, kind: nas, glances: "http://127.0.0.1:61210", disk: /mnt/data, glances_password_env: MOCK_GLANCES_PASSWORD }
+  - { name: storage, kind: nas, glances: "http://127.0.0.1:61210", disk: /mnt/data, glances_password_env: MOCK_GLANCES_PASSWORD, via: [switch, vpn] }
   - { name: wifi-ap, kind: ap }
-  - { name: pi, kind: sbc, via: wifi-ap }
+  - { name: vpn, kind: vpn }
+  - { name: pi, kind: sbc, via: [wifi-ap, vpn] }
 
 services:
   # name, icon, description, group and url are required.

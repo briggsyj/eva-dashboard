@@ -135,7 +135,7 @@ If Glances runs with a password (`--password`), put the password in `.env` and n
 
 ### Host groups and topology
 
-Machines with the same `group` are drawn as one cluster, which suits a Proxmox or Kubernetes cluster. For more structure, `via: switch` links a machine to the device it connects through and draws that device as the hub, and `kind` (`router`, `switch`, `server`, `nas` …) labels a machine. The map's centre is labelled by the top-level `network:` (default `HOME-NET`).
+Machines with the same `group` are drawn as one cluster, which suits a Proxmox or Kubernetes cluster. For more structure, `via: switch` links a machine to the device it connects through and draws that device as the hub; `via: [router, vpn]` links it to several, and the first decides its cluster; and `kind` (`router`, `switch`, `server`, `nas` …) labels a machine. The map's centre is labelled by the top-level `network:` (default `HOME-NET`).
 
 ## Use
 

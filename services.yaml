@@ -16,7 +16,7 @@ internet:
 # Check them with: docker compose exec dashboard npm run check:kuma
 # network: HOME-NET   # optional: the label of the map's centre
 hosts:
-  # optional per host: kind (router, switch, server …) and via (the host it connects through)
+  # optional per host: kind (router, switch, server …) and via (the host it connects through, or a list: via: [router, vpn])
   - { name: server-1, glances: "http://server-1.lan:61208" }
   - { name: storage,  glances: "http://storage.lan:61208", disk: /mnt/data }
   # - { name: pve-1, glances: "http://pve-1.lan:61208", group: proxmox }

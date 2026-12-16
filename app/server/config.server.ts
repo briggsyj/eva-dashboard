@@ -120,21 +120,31 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     hosts.push({
       name, glances, linkMbit, glancesAuth, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
       monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
-      group: asText(h.group) || null, kind: asText(h.kind) || null, via: asText(h.via) || null,
+      group: asText(h.group) || null, kind: asText(h.kind) || null,
+      via: (Array.isArray(h.via) ? h.via : [h.via]).map(asText).filter(Boolean),
     });
   });
-  // via must name another host and never loop back
+  // every via entry must name another host, once, and no chain of via links may loop
   const hostByName = new Map(hosts.map((h) => [h.name, h]));
+  const loops = (start: string): boolean => {
+    const stack = new Set<string>();
+    const visit = (n: string): boolean => {
+      if (stack.has(n)) return true;
+      stack.add(n);
+      const hit = (hostByName.get(n)?.via ?? []).some(visit);
+      stack.delete(n);
+      return hit;
+    };
+    return visit(start);
+  };
   hosts.forEach((h) => {
-    if (!h.via) return;
+    if (!h.via.length) return;
     const at = `hosts[${(root.hosts as unknown[]).findIndex((r) => asText((r as Record<string, unknown> | null)?.name) === h.name)}] (${h.name})`;
-    if (h.via === h.name) return void errors.push(`${at}: via cannot name the host itself`);
-    if (!hostByName.has(h.via)) return void errors.push(`${at}: via names no host called "${h.via}"`);
-    const seen = new Set([h.name]);
-    for (let up = hostByName.get(h.via); up?.via; up = hostByName.get(up.via)) {
-      if (seen.has(up.name)) return void errors.push(`${at}: via forms a loop`);
-      seen.add(up.name);
-    }
+    if (h.via.includes(h.name)) return void errors.push(`${at}: via cannot name the host itself`);
+    const unknown = h.via.find((v) => !hostByName.has(v));
+    if (unknown) return void errors.push(`${at}: via names no host called "${unknown}"`);
+    if (new Set(h.via).size !== h.via.length) return void errors.push(`${at}: via names a host twice`);
+    if (loops(h.name)) return void errors.push(`${at}: via forms a loop`);
   });
 
   root.services.forEach((raw, i) => {

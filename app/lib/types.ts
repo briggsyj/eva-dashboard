@@ -29,8 +29,8 @@ export interface HostView {
   group: string | null;
   /** free-text device type shown on the map: router, switch, server … */
   kind: string | null;
-  /** name of the host this one connects through */
-  via: string | null;
+  /** names of the hosts this one connects through; the first decides its cluster */
+  via: string[];
 }
 
 export interface HostMetrics {
