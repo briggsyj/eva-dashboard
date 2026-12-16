@@ -1,0 +1,84 @@
+name: Release
+
+# Cuts a release from main: Actions > Release > Run workflow, enter a version such as 1.0.0.
+# Runs the CI checks and publishes the image (:1.0.0, :1.0, :latest), then creates the tag and
+# GitHub Release on the same commit. Nothing is tagged or released if a check fails.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v, e.g. 1.0.0 or 1.1.0-rc.1
+        required: true
+        type: string
+      prerelease:
+        description: Pre-release (does not move :latest)
+        type: boolean
+        default: false
+      notes:
+        description: Release notes (Markdown). Leave empty to let GitHub generate them.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - id: v
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run the release workflow on main, not $GITHUB_REF"; exit 1
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?'; then
+            echo "::error::version must be semver without a leading v, e.g. 1.0.0 (got '$VERSION')"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "::error::tag v$VERSION already exists"; exit 1
+          fi
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      release_tag: ${{ needs.prepare.outputs.tag }}
+      prerelease: ${{ inputs.prerelease }}
+
+  publish:
+    name: Create release
+    needs: [prepare, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG")
+          if [ -n "$NOTES" ]; then args+=(--notes "$NOTES"); else args+=(--generate-notes); fi
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); else args+=(--latest); fi
+          gh release create "$TAG" "${args[@]}"
+          {
+            echo "### Released $TAG"
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+            echo "On the server: \`docker compose pull && docker compose up -d\`"
+          } >> "$GITHUB_STEP_SUMMARY"

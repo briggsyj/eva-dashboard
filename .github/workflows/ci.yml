@@ -5,6 +5,7 @@ name: CI
 #   GitHub Release v1.2.3 published -> :1.2.3, :1.2, :latest (not for pre-releases), :sha-<short>
 #   push to main                    -> :edge, :sha-<short>
 #   Run workflow (manual, a branch) -> :<branch>, :sha-<short>
+#   Release workflow (release.yml)  -> same tags as a published release; it calls this workflow
 on:
   push:
     branches: ["**"]
@@ -12,9 +13,18 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag being cut, e.g. v1.0.0
+        type: string
+        required: true
+      prerelease:
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.release_tag || 'push' }}
   cancel-in-progress: true
 
 permissions:
@@ -46,7 +56,10 @@ jobs:
       contents: read
       packages: write
     env:
-      PUBLISH: ${{ github.event_name == 'release' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      PUBLISH: ${{ github.event_name == 'release' || github.event_name == 'workflow_dispatch' || inputs.release_tag != '' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      # A release: a published GitHub Release, or the release workflow calling this one.
+      RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      PRERELEASE: ${{ inputs.prerelease || github.event.release.prerelease }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -89,11 +102,11 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
-            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' && env.PRERELEASE != 'true' }}
+            type=raw,value=latest,enable=${{ env.RELEASE_TAG != '' && env.PRERELEASE != 'true' }}
             type=raw,value=edge,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=ref,event=branch,enable=${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+            type=ref,event=branch,enable=${{ github.event_name == 'workflow_dispatch' && env.RELEASE_TAG == '' && github.ref != 'refs/heads/main' }}
             type=sha,format=short
 
       - name: Log in to GHCR

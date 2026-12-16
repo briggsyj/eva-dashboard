@@ -90,7 +90,9 @@ To stay on one release, set `EVA_TAG=1.0.0` (for example) in `.env`. To run the 
 
 ### 🏷️ Releasing
 
-On GitHub: **Releases → Draft a new release**, create a tag such as `v1.0.0` on `main`, and **Publish release**. CI tests that commit, builds the image and publishes `1.0.0`, `1.0` and `latest`. Tick **Set as a pre-release** to publish only `1.0.0-rc.1` (for example) without moving `latest`.
+**Easiest:** **Actions → Release → Run workflow** on `main`, enter a version such as `1.0.0` (no `v`), and optionally notes. It runs the CI checks, publishes the image as `1.0.0`, `1.0` and `latest`, then creates the `v1.0.0` tag and GitHub Release. Tick **prerelease** for something like `1.1.0-rc.1`, which does not move `latest`. Nothing is released if a check fails. From a terminal: `gh workflow run release.yml -f version=1.0.0`.
+
+**By hand:** **Releases → Draft a new release**, create a tag such as `v1.0.0` on `main`, and **Publish release**. CI tests that commit, builds the image and publishes `1.0.0`, `1.0` and `latest`. Tick **Set as a pre-release** to publish only `1.0.0-rc.1` (for example) without moving `latest`.
 
 ### ✏️ Changing services.yaml
 
