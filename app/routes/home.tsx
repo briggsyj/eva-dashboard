@@ -190,7 +190,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   // the hex field is the fleet: calm when nominal, an incident spreading over it in proportion to what is affected
   const reach = sum.total ? affected.length / sum.total : 0;
-  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${m.status === 0 ? "LOST" : "SLOW"}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
+  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${m.status === 0 ? "LOST" : "STANDBY"}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
   const pings = serviceMonitors.flatMap(({ m }) => (m.status !== 0 && m.ping != null ? [m.ping] : [])).sort((a, b) => a - b);
   const median = pings.length ? Math.round(pings[Math.floor(pings.length / 2)]) : null;
 

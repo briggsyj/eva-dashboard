@@ -55,7 +55,7 @@ export function Outage({ m }: { m: MonitorView }) {
         <div className="outage-info">
           <div className="eu-cd-mid-plate">
             <strong>{m.name.toUpperCase()}</strong>
-            <small>{down ? "NOT RESPONDING" : "SLOW OR RETRYING"}{since ? ` · SINCE ${since}` : ""}</small>
+            <small>{down ? "NOT RESPONDING" : "STANDBY · PAUSED OR RETRYING"}{since ? ` · SINCE ${since}` : ""}</small>
           </div>
           <p className="outage-msg">{m.message || "No message from Kuma"}</p>
           <BeatStrip m={m} />
