@@ -21,4 +21,4 @@
 ## 4. Checks
 
 - [x] 4.1 Run `npm run typecheck` and `npm test`; both pass
-- [ ] 4.2 Render the README on GitHub (branch view) and check the screenshot, badges and credit show
+- [x] 4.2 Render the README on GitHub (branch view) and check the screenshot, badges and credit show
