@@ -25,9 +25,9 @@ hosts:
   - { name: pve-1, kind: server, glances: "http://127.0.0.1:61208", via: switch }
   - { name: pve-2, kind: server, glances: "http://127.0.0.1:61209", via: switch }
   - { name: storage, kind: nas, glances: "http://127.0.0.1:61210", disk: /mnt/data, glances_password_env: MOCK_GLANCES_PASSWORD, via: [switch, vpn] }
-  - { name: wifi-ap, kind: ap }
+  - { name: wireless-access-point, kind: ap }
   - { name: vpn, kind: vpn }
-  - { name: pi, kind: sbc, via: [wifi-ap, vpn] }
+  - { name: pi, kind: sbc, via: [wireless-access-point, vpn] }
 
 services:
   # name, icon, description, group and url are required.
