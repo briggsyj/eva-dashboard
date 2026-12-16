@@ -67,7 +67,8 @@ const server = http.createServer((req, res) => {
   }
   send(404, { msg: "not found" });
 });
-// ---- mock Glances (API v4) for each host that names a local address ----
+// ---- mock Glances for each host that names a local address ----
+// The host with `disk:` set serves API v5 (rates in bytes_recv/bytes_sent), the others v4, so both paths get exercised.
 const wave = (base, amp, period) => Math.max(1, Math.min(99, base + amp * Math.sin(Date.now() / period)));
 // stable, distinct load for any host name: a hash of the name seeds the levels
 const profile = (name) => {
@@ -81,14 +82,16 @@ for (const h of cfg.hosts ?? []) {
   const u = new URL(h.glances);
   if (!["127.0.0.1", "localhost"].includes(u.hostname)) continue;
   const pr = profile(h.name);
+  const api = h.disk ? 5 : 4;
+  const nic = (name, rx, tx) => (api === 5 ? { interface_name: name, bytes_recv: rx, bytes_sent: tx } : { interface_name: name, bytes_recv_rate_per_sec: rx, bytes_sent_rate_per_sec: tx });
   http.createServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     const send = (b) => (res.writeHead(200, { "content-type": "application/json" }), res.end(JSON.stringify(b)));
-    if (path === "/api/4/quicklook") return send({ cpu: wave(...pr.cpu, 4000), mem: wave(...pr.mem, 20000), swap: 0, load: 3 });
-    if (path === "/api/4/fs") return send([{ mnt_point: "/", percent: 31.2 }, { mnt_point: h.disk ?? "/", percent: pr.disk }]);
-    if (path === "/api/4/network") return send([{ interface_name: "lo", bytes_recv_rate_per_sec: 900, bytes_sent_rate_per_sec: 900 }, { interface_name: "eth0", bytes_recv_rate_per_sec: Math.max(1, pr.rx + (pr.rx / 3) * Math.sin(Date.now() / 3000)), bytes_sent_rate_per_sec: pr.tx }]);
-    res.writeHead(404).end();
-  }).listen(Number(u.port), "127.0.0.1", () => console.log(`mock glances for ${h.name} on :${u.port}`));
+    if (path === `/api/${api}/quicklook`) return send({ cpu: wave(...pr.cpu, 4000), mem: wave(...pr.mem, 20000), swap: 0, load: 3 });
+    if (path === `/api/${api}/fs`) return send([{ mnt_point: "/", percent: 31.2 }, { mnt_point: h.disk ?? "/", percent: pr.disk }]);
+    if (path === `/api/${api}/network`) return send([nic("lo", 900, 900), nic("eth0", Math.max(1, pr.rx + (pr.rx / 3) * Math.sin(Date.now() / 3000)), pr.tx)]);
+    res.writeHead(404, { "content-type": "application/json" }).end('{"detail":"Not Found"}');
+  }).listen(Number(u.port), "127.0.0.1", () => console.log(`mock glances (API v${api}) for ${h.name} on :${u.port}`));
 }
 
 server.listen(PORT, () => console.log(`mock kuma on :${PORT} slug=${SLUG} scenario=${scenario}`));

@@ -52,3 +52,19 @@ describe("host-metrics: Network load percent", () => {
     expect(parseGlances(quicklook, fs, [iface("eth0", mbit(900), 0)], { ...opts, linkMbit: 100 }).net).toBe(100);
   });
 });
+
+describe("host-metrics: Glances API versions", () => {
+  const v5 = [
+    { interface_name: "lo", bytes_recv: mbit(900), bytes_sent: mbit(900) },
+    { interface_name: "eth0", bytes_recv: mbit(250), bytes_sent: mbit(40), bytes_recv_cumul: 9e12, bytes_sent_cumul: 9e12 },
+  ];
+
+  it("v5: reads the per-second rates from bytes_recv/bytes_sent", () => {
+    expect(parseGlances(quicklook, fs, v5, { ...opts, api: 5 })).toEqual({ cpu: 20.7, mem: 55.1, disk: 31.2, net: 25, rxMbit: 250, txMbit: 40 });
+  });
+
+  it("v4: ignores bytes_recv, which there counts bytes since the last refresh", () => {
+    const v4 = [{ interface_name: "eth0", bytes_recv: 1, bytes_sent: 1, bytes_recv_rate_per_sec: mbit(250), bytes_sent_rate_per_sec: mbit(40) }];
+    expect(parseGlances(quicklook, fs, v4, { ...opts, api: 4 })).toMatchObject({ rxMbit: 250, txMbit: 40 });
+  });
+});
