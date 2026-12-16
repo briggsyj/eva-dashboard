@@ -108,3 +108,19 @@ a.ql:hover, a.ql:focus-visible { border-color: var(--eu-accent); background: var
 /* same height as the CPU chart it stands in for, so the SYSTEM grid keeps its shape */
 .cpu-wait { min-height: 349px; }
 .host-box { height: 100%; box-sizing: border-box; display: grid; place-items: center; border: 1px solid var(--eu-border-soft); background: var(--eu-surface); }
+
+/* tablet and phone: nothing may scroll sideways */
+.readouts { grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); }
+.readouts .outage { max-width: none; }
+@media (max-width: 1100px) {
+  /* the state tag sits on the tile's top edge, so narrow tiles keep the name readable */
+  .ql-tag { position: absolute; top: -7px; right: 10px; padding: 0 5px; background: var(--eu-bg); font-size: 10px; }
+}
+@media (max-width: 560px) {
+  .page { padding: 14px 12px 28px; gap: 14px; }
+  .outage-grid { grid-template-columns: 1fr; }
+  .outage .eu-cd-svg { height: 80px; }
+  .system-res, .system-grid[data-many] .system-res { grid-template-columns: 1fr; }
+  .system-res .system-tiles, .system-grid[data-many] .system-res .system-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .eu-atf-tag-label { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+}
