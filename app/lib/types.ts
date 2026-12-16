@@ -27,6 +27,10 @@ export interface HostView {
   hasGlances: boolean;
   /** hosts with the same group are drawn as one cluster on the map */
   group: string | null;
+  /** free-text device type shown on the map: router, switch, server … */
+  kind: string | null;
+  /** name of the host this one connects through */
+  via: string | null;
 }
 
 export interface HostMetrics {

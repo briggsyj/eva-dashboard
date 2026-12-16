@@ -20,8 +20,10 @@ const MIN_FREE = 15;
  * stat tiles = RAM and network.
  */
 export function SystemSection({
-  hosts, system, monitors, services, internet,
+  network, hosts, system, monitors, services, internet,
 }: {
+  /** label of the centre node */
+  network: string;
   hosts: HostView[];
   system: SystemPayload;
   monitors: MonitorView[];
@@ -34,21 +36,45 @@ export function SystemSection({
   const hostStatus = (h: HostView) => (h.monitor ? byName.get(h.monitor)?.status : undefined);
   const net = internet?.monitor;
 
-  // the home network and one node per machine; machines sharing a group form a cluster
+  // clusters: a host others reach through `via` is a hub holding all it reaches; otherwise hosts sharing a group
+  const byHost = new Map(hosts.map((h) => [h.name, h]));
+  const rootOf = (h: HostView): HostView => {
+    let r = h;
+    for (let i = 0; r.via && byHost.has(r.via) && i < hosts.length; i++) r = byHost.get(r.via)!;
+    return r;
+  };
+  const viaHubs = new Set(hosts.filter((h) => h.via).map((h) => rootOf(h).name));
+  const clusterOf = (h: HostView): string | undefined => {
+    const r = rootOf(h);
+    if (viaHubs.has(r.name)) return r.group ?? r.name;
+    return h.group ?? undefined;
+  };
+  // each cluster's hub: its via hub, else its first host
+  const hubOf = new Map<string, string>();
+  for (const h of hosts) if (viaHubs.has(h.name)) hubOf.set(clusterOf(h)!, h.name);
+  for (const h of hosts) {
+    const c = clusterOf(h);
+    if (c && !hubOf.has(c)) hubOf.set(c, h.name);
+  }
+
   const nodes: SystemMapNode[] = [
-    { id: "net", label: "HOME-NET", status: net ? mapStatus(net.status) : "idle", value: net?.ping != null && net.status !== 0 ? `${Math.round(net.ping)}MS` : undefined },
+    { id: "net", label: network.toUpperCase(), kind: "network", status: net ? mapStatus(net.status) : "idle", value: net?.ping != null && net.status !== 0 ? `${Math.round(net.ping)}MS` : undefined },
     ...hosts.map((h): SystemMapNode => {
       const cpu = reading.get(h.name)?.metrics?.cpu;
       const m = reading.get(h.name)?.metrics;
       const meta = m ? [`CPU ${Math.round(m.cpu ?? 0)}%`, `RAM ${Math.round(m.mem ?? 0)}%`, `DISK ${Math.round(m.disk ?? 0)}%`] : undefined;
-      return { id: `h:${h.name}`, label: h.name.toUpperCase(), kind: "machine", group: h.group ?? undefined, status: mapStatus(hostStatus(h)), value: cpu != null ? `CPU ${Math.round(cpu)}%` : undefined, meta };
+      const group = clusterOf(h);
+      return {
+        id: `h:${h.name}`, label: h.name.toUpperCase(), kind: h.kind ?? "machine", group, hub: group != null && hubOf.get(group) === h.name,
+        status: mapStatus(hostStatus(h)), value: cpu != null ? `CPU ${Math.round(cpu)}%` : undefined, meta,
+      };
     }),
   ];
-  // an ungrouped machine links to the network; a group links through its first machine (the hub)
-  const hubOf = new Map<string, string>();
-  for (const h of hosts) if (h.group && !hubOf.has(h.group)) hubOf.set(h.group, h.name);
+  // via links to its device; a grouped host links through its cluster's hub; the rest link to the network
   const links: SystemMapLink[] = hosts.map((h) => {
-    const hub = h.group ? hubOf.get(h.group) : undefined;
+    if (h.via && byHost.has(h.via)) return { from: `h:${h.via}`, to: `h:${h.name}`, weight: 2 };
+    const c = clusterOf(h);
+    const hub = c ? hubOf.get(c) : undefined;
     return hub && hub !== h.name ? { from: `h:${hub}`, to: `h:${h.name}`, weight: 2 } : { from: "net", to: `h:${h.name}`, weight: 3 };
   });
   const lost = hosts.filter((h) => hostStatus(h) === 0);
@@ -158,7 +184,7 @@ export function SystemSection({
           links={links}
           center={hubOf.size ? "net" : undefined}
           plate={{ code: "SYS-01", lines: [`MACHINES : ${hosts.length}`, `UPLINK : ${internet?.label ?? "—"}`], title: "系統図", result }}
-          aria-label="System map of the machines on the home network"
+          aria-label={`System map of the machines on ${network}`}
         />
       </div>
 

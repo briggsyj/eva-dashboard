@@ -27,6 +27,8 @@ export interface HostConfig extends HostView {
 export interface DashboardConfig {
   hosts: HostConfig[];
   title: string;
+  /** label of the map's centre node and the hero nameplate */
+  network: string;
   internet: InternetConfig | null;
   services: ServiceView[];
   /** group names in order of first appearance in the YAML */
@@ -91,7 +93,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
     throw new Error("services.yaml must contain a top-level `services:` list");
   }
-  const root = doc as { title?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const root = doc as { title?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
   const seen = new Set<string>();
 
@@ -107,8 +109,21 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     hosts.push({
       name, glances, linkMbit, disk: asText(h.disk) || "/", iface: asText(h.interface) || null,
       monitor: h.monitor === false ? null : asText(h.monitor) || name, hasGlances: glances != null,
-      group: asText(h.group) || null,
+      group: asText(h.group) || null, kind: asText(h.kind) || null, via: asText(h.via) || null,
     });
+  });
+  // via must name another host and never loop back
+  const hostByName = new Map(hosts.map((h) => [h.name, h]));
+  hosts.forEach((h) => {
+    if (!h.via) return;
+    const at = `hosts[${(root.hosts as unknown[]).findIndex((r) => asText((r as Record<string, unknown> | null)?.name) === h.name)}] (${h.name})`;
+    if (h.via === h.name) return void errors.push(`${at}: via cannot name the host itself`);
+    if (!hostByName.has(h.via)) return void errors.push(`${at}: via names no host called "${h.via}"`);
+    const seen = new Set([h.name]);
+    for (let up = hostByName.get(h.via); up?.via; up = hostByName.get(up.via)) {
+      if (seen.has(up.name)) return void errors.push(`${at}: via forms a loop`);
+      seen.add(up.name);
+    }
   });
 
   root.services.forEach((raw, i) => {
@@ -148,7 +163,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   }
 
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
-  return { title: asText(root.title) || "HOME // STATUS", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
+  return { title: asText(root.title) || "HOME // STATUS", network: asText(root.network) || "HOME-NET", internet, hosts, services, groups: [...new Set(services.map((s) => s.group))] };
 }
 
 let cached: DashboardConfig | null = null;

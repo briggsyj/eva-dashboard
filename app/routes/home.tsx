@@ -23,7 +23,8 @@ export async function loader() {
     title: cfg.title,
     services: cfg.services,
     internet: cfg.internet,
-    hosts: cfg.hosts.map(({ name, monitor, hasGlances, group }) => ({ name, monitor, hasGlances, group })),
+    network: cfg.network,
+    hosts: cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })),
     system: (await getSystem(cfg.hosts)) as SystemPayload,
     systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
     groups: cfg.groups,
@@ -135,7 +136,7 @@ function Quicklink({ it }: { it: Item }) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { title, services, groups, internet, hosts, system: systemInitial, systemMs, status: initial, pollMs } = loaderData;
+  const { title, network, services, groups, internet, hosts, system: systemInitial, systemMs, status: initial, pollMs } = loaderData;
   const { data: status, failed, nextAt } = usePoll<StatusPayload>("/api/status", initial, pollMs);
   const { data: system } = usePoll<SystemPayload>("/api/system", systemInitial, systemMs);
   const mounted = useMounted();
@@ -234,7 +235,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               mode={stale ? "operation" : affected.length ? "spread" : "operation"}
               intensity={stale ? 30 : 74}
               spreadProgress={affected.length ? Math.min(1, 0.22 + reach * 1.6) : undefined}
-              nameplate="総合監視 · HOME-NET"
+              nameplate={`総合監視 · ${network}`}
               eyebrow={headline}
               title={sub}
               tags={stale ? [] : tags}
@@ -281,6 +282,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <span className="group-line" />
             </div>
             <SystemSection
+              network={network}
               hosts={hosts}
               system={system}
               monitors={status.monitors}

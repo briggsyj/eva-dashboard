@@ -130,12 +130,12 @@ describe("Service monitor matching", () => {
 describe("Machines", () => {
   it("Minimal machine: monitor by name, no Glances, defaults", () => {
     const [h] = load({ hosts: [{ name: "server-1" }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "server-1", monitor: "server-1", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000, group: null });
+    expect(h).toEqual({ name: "server-1", monitor: "server-1", glances: null, hasGlances: false, disk: "/", iface: null, linkMbit: 1000, group: null, kind: null, via: null });
   });
 
   it("reads the optional settings", () => {
-    const [h] = load({ hosts: [{ name: "storage", glances: "http://storage.lan:61208/", disk: "/mnt/data", interface: "eth0", link_mbit: 2500, monitor: false, group: " proxmox " }], services: [svc()] }).hosts;
-    expect(h).toEqual({ name: "storage", monitor: null, glances: "http://storage.lan:61208", hasGlances: true, disk: "/mnt/data", iface: "eth0", linkMbit: 2500, group: "proxmox" });
+    const [h] = load({ hosts: [{ name: "storage", glances: "http://storage.lan:61208/", disk: "/mnt/data", interface: "eth0", link_mbit: 2500, monitor: false, group: " proxmox ", kind: "server" }], services: [svc()] }).hosts;
+    expect(h).toEqual({ name: "storage", monitor: null, glances: "http://storage.lan:61208", hasGlances: true, disk: "/mnt/data", iface: "eth0", linkMbit: 2500, group: "proxmox", kind: "server", via: null });
   });
 
   it.each([[{ name: "storage", glances: "storage.lan:61208" }], [{ name: "storage", link_mbit: 0 }]])("Invalid machine: %j", (host) => {
@@ -147,9 +147,27 @@ describe("Machines", () => {
     expect(hosts.map((h) => h.group)).toEqual(["proxmox", "proxmox", null, null]);
   });
 
+  it("reads via", () => {
+    const hosts = load({ hosts: [{ name: "router", kind: "router" }, { name: "pi", via: "router" }], services: [svc()] }).hosts;
+    expect(hosts.map((h) => [h.kind, h.via])).toEqual([["router", null], [null, "router"]]);
+  });
+
+  it.each([
+    [[{ name: "pi", via: "router" }], 'hosts[0] (pi): via names no host called "router"'],
+    [[{ name: "pi", via: "pi" }], "hosts[0] (pi): via cannot name the host itself"],
+    [[{ name: "a", via: "b" }, { name: "b", via: "a" }], "hosts[0] (a): via forms a loop"],
+  ])("Bad via: %j", (hosts, msg) => {
+    expect(problems({ hosts, services: [svc()] })).toContain(msg);
+  });
+
   it("requires a name", () => {
     expect(problems({ hosts: [{ glances: "http://x" }], services: [svc()] })).toContain("hosts[0]: missing name");
   });
+});
+
+describe("Network label", () => {
+  it("Default", () => expect(load({ services: [svc()] }).network).toBe("HOME-NET"));
+  it("Set", () => expect(load({ network: "GATEWAY", services: [svc()] }).network).toBe("GATEWAY"));
 });
 
 describe("Internet monitor", () => {

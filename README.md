@@ -155,11 +155,14 @@ internet:                             # optional: a Kuma ping monitor drives the
   label: 1.1.1.1
   warn_ms: 100
 
+network: HOME-NET                     # optional: the label of the map's centre
+
 hosts:                                # optional: any number of machines, any names
-  - { name: pve-1, glances: "http://192.168.1.10:61208", group: proxmox }
-  - { name: pve-2, glances: "http://192.168.1.11:61208", group: proxmox }
-  - { name: storage, glances: "http://192.168.1.12:61208", disk: /mnt/data }
-  - { name: pi }                      # status only, no Glances
+  - { name: switch, kind: switch }    # status only, no Glances
+  - { name: pve-1, kind: server, glances: "http://192.168.1.10:61208", via: switch }
+  - { name: pve-2, kind: server, glances: "http://192.168.1.11:61208", via: switch }
+  - { name: storage, kind: nas, glances: "http://192.168.1.12:61208", disk: /mnt/data }
+  - { name: pi }
 
 services:
   - { name: Immich, icon: immich, description: Photos and videos, group: Life, url: "http://192.168.1.10:2283" }
@@ -179,7 +182,7 @@ services:
 
   `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached (in `ICON_CACHE_DIR`), so phones and laptops never fetch them from the internet. The dashboard host needs internet access for the first download; an unknown name is logged and shown as a placeholder.
 - **Status lights** come from the Kuma monitor with the same name as the service. Use `monitor: "Other name"` if the Kuma monitor is named differently, or `monitor: false` for a link with no light. Names must match exactly.
-- **Machines** take `glances`, `disk` (mount point, default `/`), `interface` (default: the busiest), `link_mbit` (default 1000), `monitor` (the Kuma monitor that says whether the machine is reachable; default: its name) and `group`. Machines with the same `group` are drawn as one cluster on the map; the rest link straight to the home network.
+- **Machines** take `glances`, `disk` (mount point, default `/`), `interface` (default: the busiest), `link_mbit` (default 1000), `monitor` (the Kuma monitor that says whether the machine is reachable; default: its name) `group`, `kind` and `via`. Machines with the same `group` are drawn as one cluster on the map. `kind` (router, switch, ap, server …) is shown when you select a machine. `via` names the machine it connects through: the map links them, and draws that machine as the hub of a cluster with everything behind it. The rest link straight to the network node, labelled by the top-level `network:` (default `HOME-NET`). The map lays out two levels tidily; a third level (router, switch, server) gets correct links but sits in the top machine's cluster.
 - Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
 
 Full rules: [openspec/specs/dashboard-config/spec.md](openspec/specs/dashboard-config/spec.md).
