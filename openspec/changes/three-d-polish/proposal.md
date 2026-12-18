@@ -17,6 +17,8 @@ John's first look at the 3D mode (18 Dec):
 - Panels are drawn with CSS 3D by default; HTML-in-Canvas is opt-in with `?render=hic`. John's Chrome drew HTML-in-Canvas panels as orange and dark blocks out of step with their text (18 Dec, still there after removing the blur), which could not be reproduced here; the API is still experimental.
 - District tags sit above their tallest tower, and rise above the detail card while one of their services is open (John: "align the name higher so they don't overlap").
 - CSS 3D fallback no longer blurs panels while the prism turns (Safari draws filtered 3D elements out of place; the likely cause of the yellow areas).
+- Prism swipe follows the finger and snaps to the nearest face on release; a third of a face or a quick flick turns it (John: "closer tracking of swiping").
+- On phones the Prism shifts with the motion sensor (parallax, like a home screen), resting position follows the phone slowly; iOS asks permission on the first tap. Off with reduced motion.
 
 ## Capabilities
 
