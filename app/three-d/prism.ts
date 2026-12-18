@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
-import { box, hostChip, incident, monitored, put, stat, tile, verdict, plate, type Piece } from "./ui";
+import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 
 interface Item {
   it: Surface;
@@ -113,38 +113,42 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   };
   const wmH = Math.round((1100 * FH) / FW);
 
-  // ---- STATUS ----
+  // ---- STATUS: the summary and every service's link lead; the overall word is a small chip ----
   const status = newFace("STATUS", "status");
-  const vw = isPhone ? FW * 0.96 : FW * 0.56;
-  const vItem = place(status, live(verdict(640)).el, vw, isPhone ? 0 : left + vw / 2 + 0.04, top - (vw * 250) / 640 / 2 - (isPhone ? 0.02 : 0.05), 0.12);
   backdrop(status, "状態", 1100, wmH);
+  const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * 210) / 640;
+  const ovItem = place(status, live(overview(640)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
+  const ovPiece = updaters.length - 1;
   const stats = [
-    stat("ONLINE", "稼働", (m) => [`${m.summary.up}/${m.summary.total}`, "MONITORS UP", m.services.some((x) => x.s === 0) ? "alert" : "ok"]),
-    stat("24H UPTIME", "稼働率", (m) => [m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%", "AVERAGE"]),
-    stat("RESPONSE", "応答", (m) => [m.summary.median == null ? "—" : m.summary.median + " ms", "MEDIAN SERVICE"]),
+    stat("24H UPTIME", "稼働率", (m) => [m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%", "AVERAGE"], 420),
+    stat("RESPONSE", "応答", (m) => [m.summary.median == null ? "—" : m.summary.median + " ms", "MEDIAN SERVICE"], 420),
   ];
-  const sw = isPhone ? (FW * 0.96 - 0.08) / 3 : (vw - 0.08) / 3;
-  const sy = vItem.y - (vw * 250) / 640 / 2 - (sw * 118) / 230 / 2 - 0.06;
-  stats.forEach((p, i) => place(status, live(p).el, sw, (isPhone ? -FW * 0.48 : left + 0.04) + sw / 2 + i * (sw + 0.04), sy, 0.06));
-  // the monitor core: one pip per monitored service, orbiting a crystal
-  const core = new THREE.Group();
-  const cx = isPhone ? 0 : FW * 0.24, cy = isPhone ? sy - 0.55 : top - 0.36;
-  core.position.set(cx, cy, 0.1);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color: MINT, wireframe: true }));
-  const shell = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: MINT, transparent: true, opacity: 0.35 }));
-  core.add(crystal, shell);
-  const mons = first.services.filter((x) => monitored(x.s));
-  const pips = mons.map((x, i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.018), new THREE.MeshBasicMaterial({ color: MINT }));
-    m.userData = { a: (i / Math.max(1, mons.length)) * Math.PI * 2, key: x.key, r: 0.27 + (i % 2) * 0.04 };
-    core.add(m);
-    return m;
-  });
-  core.add(new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.003, 6, 96), new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.6 })));
-  status.root.add(core);
-  // incidents: one red card per service that is down, in front of everything
-  let incidents: { key: string; p: Piece; item: Item }[] = [];
-  const incidentAt = { x: isPhone ? 0 : FW * 0.24, y: isPhone ? cy - 0.5 : top - 0.86, w: isPhone ? FW * 0.8 : FW * 0.4 };
+  let linksTop: number;
+  if (isPhone) {
+    const sw = (ovW - 0.04) / 2, sh = (sw * 118) / 420;
+    const sy = ovItem.y - ovH / 2 - 0.05 - sh / 2;
+    stats.forEach((p, i) => place(status, live(p).el, sw, -ovW / 2 + sw / 2 + i * (sw + 0.04), sy, 0.06));
+    linksTop = sy - sh / 2 - 0.07;
+  } else {
+    const sw = FW - ovW - 0.16, sh = (ovH - 0.04) / 2;
+    stats.forEach((p, i) => place(status, live(p).el, sw, left + ovW + 0.08 + sw / 2, ovItem.y + ovH / 2 - sh / 2 - i * (sh + 0.04), 0.06));
+    linksTop = ovItem.y - ovH / 2 - 0.07;
+  }
+  // every service as a compact link, in config order, sized to fit what is left of the face
+  {
+    const list = first.groups.flatMap((g) => first.services.filter((x) => x.group === g));
+    const W = FW * 0.96, H = linksTop - (-top + 0.05), gap = 0.025;
+    let cols = isPhone ? 2 : 4;
+    const chipH = (c: number) => (((W - gap * (c - 1)) / c) * 56) / 260;
+    while (cols < 8 && Math.ceil(list.length / cols) * (chipH(cols) + gap) > H) cols++;
+    const cw = (W - gap * (cols - 1)) / cols;
+    const ch = Math.min(chipH(cols), H / Math.max(1, Math.ceil(list.length / cols)) - gap);
+    const k = ch / chipH(cols); // shrink further when even 8 columns do not fit
+    list.forEach((x, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      place(status, live(link(x)).el, cw * k, -W / 2 + cw / 2 + c * (cw + gap), linksTop - ch / 2 - r * (ch + gap), 0.05);
+    });
+  }
 
   // ---- one face per group ----
   const cols = isPhone ? 2 : 3;
@@ -410,31 +414,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const update = (m: SceneModel) => {
     model = m;
     for (const u of updaters) u(m);
-    // incident cards come and go with outages
-    const down = m.services.filter((x) => x.s === 0);
-    for (const c of incidents) if (!down.some((d) => d.key === c.key)) {
-      surfaces.remove(c.item.it);
-      c.item.g.removeFromParent();
-      status.items.splice(status.items.indexOf(c.item), 1);
-    }
-    incidents = incidents.filter((c) => down.some((d) => d.key === c.key));
-    for (const x of down) {
-      if (incidents.some((c) => c.key === x.key) || incidents.length >= 3) continue;
-      const p = incident(x.key, 460);
-      const k = incidents.length;
-      const item = place(status, p.el, incidentAt.w, incidentAt.x + k * 0.05, incidentAt.y - k * ((incidentAt.w * 190) / 460 + 0.04), 0.24);
-      item.it.mesh.rotation.y = isPhone ? 0 : -0.12;
-      incidents.push({ key: x.key, p, item });
-      surfaces.repaint();
-    }
-    incidents.forEach((c) => c.p.update(m));
-    const tone = stColor(m.stale ? 2 : m.summary.overall === "down" ? 0 : m.summary.overall === "pending" ? 2 : 1);
-    crystal.material.color.set(tone);
-    shell.material.color.set(tone);
-    for (const p of pips) {
-      const x = m.services.find((v) => v.key === p.userData.key);
-      (p.material as THREE.MeshBasicMaterial).color.set(stColor(x?.s));
-    }
     for (const f of faces) for (const it of f.items) if (it.svc) {
       const x = m.services.find((v) => v.key === it.svc);
       if (!x) continue;
@@ -443,7 +422,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       it.slab!.visible = monitored(x.s);
     }
     faces.forEach((f, i) => {
-      const st = f.kind === "group" ? groupState(m, f.group!) : f.kind === "status" ? (down.length ? 0 : 1) : m.hosts.some((h) => h.s === 0) ? 0 : 1;
+      const st = f.kind === "group" ? groupState(m, f.group!) : f.kind === "status" ? (m.services.some((x) => x.s === 0) ? 0 : 1) : m.hosts.some((h) => h.s === 0) ? 0 : 1;
       f.frame!.material.color.set(st === 0 ? RED : ORANGE);
       tabs[i].querySelector<HTMLElement>(".lamp")!.dataset.s = String(st);
     });
@@ -501,13 +480,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         if (x.glow) x.glow.material.opacity = x.down ? 0.35 + 0.25 * Math.sin(time * 5) : 0;
       }
     });
-    core.rotation.y = time * 0.5;
-    core.rotation.x = Math.sin(time * 0.3) * 0.3;
-    crystal.rotation.y = -time;
-    for (const p of pips) {
-      const a = p.userData.a + time * 0.25;
-      p.position.set(Math.cos(a) * p.userData.r, Math.sin(a * 3) * 0.02, Math.sin(a) * p.userData.r);
-    }
     for (const gg of gauges) for (const r of gg.rings) {
       const nv = lerp(r.v ?? 0, r.target ?? 0, 0.05);
       if (Math.abs(nv - (r.v ?? -1)) < 0.002) continue;
@@ -520,8 +492,8 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       b.scale.y = h;
       b.position.y = bars.by + h / 2;
     }
-    // incident timers tick every second
-    if (incidents.length && Math.floor(time) !== Math.floor(time - dt)) incidents.forEach((c) => c.p.update(model));
+    // outage timers in the summary tick every second
+    if (Math.floor(time) !== Math.floor(time - dt) && model.services.some((x) => x.s === 0)) updaters[ovPiece](model);
     surfaces.sync(time, size);
     renderer.render(scene, camera);
   });

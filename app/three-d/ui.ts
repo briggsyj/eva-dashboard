@@ -81,6 +81,59 @@ export function tile(x: SceneService, w = 300): Piece {
   };
 }
 
+/** compact service link for the STATUS face: icon, name and a status lamp */
+export function link(x: SceneService, w = 260): Piece {
+  const el = box("tile lk", w, 56, "");
+  const inner = `${icon(x)}<b>${esc(x.name)}</b><i class="lk-s mono"></i>`;
+  const label = x.copy ? `${x.name}: copy ${x.copy}` : x.name;
+  el.innerHTML = x.copy
+    ? `<button class="tl" type="button" data-copy="${esc(x.copy)}" aria-label="${esc(label)}" title="Copy ${esc(x.copy)}">${inner}</button>`
+    : x.url
+      ? `<a class="tl" href="${esc(x.url)}" title="${esc(x.description || x.name)}">${inner}</a>`
+      : `<div class="tl tl-static">${inner}</div>`;
+  wireCopy(el, (ok, b) => {
+    const n = b.querySelector("b")!;
+    n.textContent = ok ? "Copied ✓" : "Copy failed";
+    setTimeout(() => (n.textContent = x.name), 1600);
+  });
+  return {
+    el,
+    update(m) {
+      const y = svc(m, x.key);
+      if (!y) return;
+      put(el, null, y.s, "data-s");
+      // only problems get words; healthy links stay quiet
+      put(el, ".lk-s", y.s === 0 ? "LOST" : y.s === 2 ? "PEND" : "");
+    },
+  };
+}
+
+/** STATUS summary: how many services answer, counts by state, and what is down for how long */
+export function overview(w = 640): Piece {
+  const el = box("ov", w, 210, `<div class="ov-top"><span class="ov-site mono"></span><span class="ov-state"></span></div><div class="ov-main"><b class="ov-n mono"></b><span class="ov-l">SERVICES ONLINE<br><span class="ov-jp">稼働中</span></span></div><div class="ov-counts"></div><p class="ov-line mono"></p>`);
+  return {
+    el,
+    update(m) {
+      const v = m.stale ? { tone: "stale", jp: "断絶", word: "NO LINK" } : VERDICT[m.summary.overall];
+      const down = m.services.filter((x) => x.s === 0);
+      const n = (s: SceneState) => m.services.filter((x) => x.s === s).length;
+      el.dataset.tone = m.stale ? "stale" : down.length ? "alert" : n(2) ? "warn" : "ok";
+      put(el, ".ov-site", "総合監視 · " + m.site);
+      put(el, ".ov-state", `${v.word} ${v.jp}`);
+      put(el, ".ov-n", `${m.summary.up}/${m.summary.total}`);
+      const counts = [[0, "DOWN"], [2, "PENDING"], [3, "STANDBY"]] as const;
+      const html = counts.filter(([s]) => n(s)).map(([s, w]) => `<span data-s="${s}">${n(s)} ${w}</span>`).join("") || `<span data-s="1">ALL RESPONDING</span>`;
+      if (el.querySelector(".ov-counts")!.innerHTML !== html) el.querySelector(".ov-counts")!.innerHTML = html;
+      const now = Date.now();
+      put(el, ".ov-line", m.stale
+        ? "Status source offline · last known state"
+        : down.length
+          ? down.slice(0, 2).map((x) => `${x.name.toUpperCase()} LOST ${x.since ? dur(now - x.since) : ""}`).join(" · ") + (down.length > 2 ? ` · +${down.length - 2}` : "")
+          : "");
+    },
+  };
+}
+
 export function plate(code: string, name: string, w = 560) {
   const el = box("plate", w, 92, `<span class="pl-code mono">${esc(code)}</span><h2>${esc(name)}</h2><span class="pl-n mono"></span>`);
   return { el, set: (txt: string, alert: boolean) => { put(el, ".pl-n", txt); put(el, null, alert, "data-alert"); } };
