@@ -6,7 +6,7 @@ const mon = (name: string, o: Partial<MonitorView> = {}): MonitorView => ({
   id: name.length, ref: name, name, group: "Kuma", status: 1, ping: 40, uptime24: 0.999, beats: [1, 1], message: "", pings: [30, 50], ...o,
 });
 const svc = (name: string, group: string, o: Partial<ServiceView> = {}): ServiceView => ({
-  name, description: name, group, url: `http://${name}.lan`, copy: null, iconPath: null, iconSrc: null, monitor: name, monitorExplicit: false, ...o,
+  name, description: name, group, url: `http://${name}.lan`, copy: null, iconPath: null, iconSrc: null, monitor: name, monitorExplicit: false, internal: false, ...o,
 });
 const page = (o: Partial<PageInput> = {}): PageInput => ({
   title: "HOME // STATUS", site: "HOME LAB", groups: ["Life", "Infra"],

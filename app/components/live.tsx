@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useRevalidator } from "react-router";
+import { Link, useLocation, useRevalidator } from "react-router";
+import { mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { EvaStatusPlate, type EvaStatusTone } from "~/components/evangelion/sync/status-plate";
 import type { Overall } from "~/lib/types";
 
@@ -142,7 +143,62 @@ export const PLATE = {
 } satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
 
 /** The dashboard's header, the same in both modes: title, view switch, SYNC countdown, clock and status plate. */
-export function TopBar({ title, nextAt, stale, overall, mode, className }: { title: string; nextAt: number | null; stale: boolean; overall: Overall; mode: ViewMode; className?: string }) {
+export type AdminState = { enabled: boolean; loggedIn: boolean };
+
+const lockIcon = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+
+/**
+ * Admin log-in: a small padlock that opens a panel (plain form posts, so it works without scripts);
+ * logged in, it reads ADMIN | LOG OUT. Nothing at all when no ADMIN_PASSWORD is set.
+ */
+export function AdminControl({ admin }: { admin: AdminState }) {
+  const loc = useLocation();
+  const params = new URLSearchParams(loc.search);
+  const problem = params.get("login");
+  const [open, setOpen] = useState(!!problem);
+  const box = useRef<HTMLDivElement>(null);
+  params.delete("login");
+  const rest = params.toString();
+  const next = loc.pathname + (rest ? `?${rest}` : "");
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const click = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", click);
+    return () => (document.removeEventListener("keydown", key), document.removeEventListener("mousedown", click));
+  }, [open]);
+
+  if (!admin.enabled) return null;
+  if (admin.loggedIn) {
+    return (
+      <form method="post" action="/logout" className="adm-on">
+        <input type="hidden" name="next" value={next} />
+        {lockIcon(mdiLockOpenVariant)}
+        <span>ADMIN</span>
+        <button type="submit" title="Log out">LOG OUT</button>
+      </form>
+    );
+  }
+  return (
+    <div className="adm" ref={box}>
+      <button type="button" className="adm-btn" aria-label="Admin log in" aria-expanded={open} title="Admin log in" onClick={() => setOpen((o) => !o)}>{lockIcon(mdiLock)}</button>
+      {open && (
+        <form method="post" action="/login" className="adm-pop">
+          <h3>ADMIN <i>管理者</i></h3>
+          <input type="hidden" name="next" value={next} />
+          <label>USER<input name="username" autoComplete="username" defaultValue="" required /></label>
+          <label>PASSWORD<input name="password" type="password" autoComplete="current-password" autoFocus required /></label>
+          {problem && <p role="alert" className="adm-err">{problem === "wait" ? "TOO MANY TRIES · WAIT A MINUTE" : "WRONG USER OR PASSWORD"}</p>}
+          <button type="submit">LOG IN</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export function TopBar({ title, nextAt, stale, overall, mode, className, admin }: { title: string; nextAt: number | null; stale: boolean; overall: Overall; mode: ViewMode; className?: string; admin?: AdminState }) {
   const plate = PLATE[overall];
   return (
     <header className={className ? `bar ${className}` : "bar"}>
@@ -152,6 +208,7 @@ export function TopBar({ title, nextAt, stale, overall, mode, className }: { tit
       </div>
       <div className="bar-meta">
         <ViewSwitch mode={mode} />
+        {admin && <AdminControl admin={admin} />}
         <Clock nextAt={nextAt} />
         <EvaStatusPlate tone={stale ? "warn" : plate.tone} label={stale ? "LINK LOST" : plate.label} labelJp={stale ? "断絶" : plate.jp} />
       </div>

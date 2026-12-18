@@ -107,6 +107,12 @@ if (!KUMA_URL) {
   fail(e.message);
 }
 
+// ---- admin login ----
+if (config?.services.some((s) => s.internal) && !process.env.ADMIN_PASSWORD) {
+  head("Admin login");
+  warn("some services are internal but ADMIN_PASSWORD is not set, so everyone sees them (set ADMIN_PASSWORD, and optionally ADMIN_USER, in .env)");
+}
+
 // ---- 3. monitor names ----
 if (config && monitors) {
   head("Monitor names (services.yaml vs status page)");
