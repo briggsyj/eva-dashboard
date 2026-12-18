@@ -83,3 +83,6 @@
 .verdict[data-tone=neutral]{border-color:#7a8794;color:#c9d2da}.verdict[data-tone=stale]{border-color:#f08724;color:#f08724;opacity:.85}
 .tl-static{cursor:default}
 .ic-none{background:transparent!important}
+/* CSS 3D: no clip-path. Chromium on macOS (seen in Vivaldi) draws clip-path masks inside a 3D scene out of place,
+   as solid orange and dark blocks over the panels. Square corners there; HTML-in-Canvas keeps the cut corners. */
+.three-page[data-render="css3d"] :is(.tl,.plate,.verdict,.ntag,.callout){clip-path:none}
