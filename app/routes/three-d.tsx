@@ -61,7 +61,7 @@ export default function ThreeD({ loaderData }: Route.ComponentProps) {
   const webgl = useWebGL();
   const sizeClass = useSizeClass();
   const [params] = useSearchParams();
-  const force = params.get("render") === "css" ? ("css3d" as const) : null;
+  const force = params.get("render") === "hic" ? ("hic" as const) : ("css3d" as const);
   // the open face or place lives in ?page= so it can be bookmarked; kept across rebuilds, read once per scene
   const pageRef = useRef<string | null>(params.get("page"));
   const sceneRef = useRef(scene);

@@ -35,7 +35,7 @@ type Node = HostNode & { pos: THREE.Vector2; a: number };
 type BasicMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 interface HostVis { g: THREE.Group; edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>[]; beam: BasicMesh; top: number; base: number; rings?: BasicMesh[]; ripple?: BasicMesh; spin?: THREE.Mesh; heat?: BasicMesh; gauges?: { key: "cpu" | "mem"; r: THREE.Mesh; rad: number; v?: number; target?: number }[] }
 interface Building { lead?: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; crown: THREE.Group; cap: THREE.Mesh; capEdges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; beacon: BasicMesh; phase: number; key: string; group: string; lane: number; label: Piece; labelIt?: Surface; m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; beam: BasicMesh; by: number; h: number }
-interface Tag { t: Piece; at: THREE.Vector3; it?: Surface; pick?: Pick; group?: string }
+interface Tag { t: Piece; at: THREE.Vector3; it?: Surface; pick?: Pick; group?: string; lead?: THREE.Line }
 interface Stream { curve: THREE.CatmullRomCurve3; dots: THREE.Mesh[]; speed: number }
 
 export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneModel> {
@@ -515,10 +515,14 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     t.it = surfaces.add(t.t.el, 3.4, { minScale: 2, transparent: true });
     t.it.mesh.position.copy(t.at);
     scene.add(t.it.mesh);
+    // the lead hangs from the tag; a district's tag moves with its towers (see the frame loop), so it is scaled there
     const lead = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([t.at.clone().add(new THREE.Vector3(0, -0.3, 0)), new THREE.Vector3(t.at.x, t.at.y - (t.group ? 2.2 : 0.7), t.at.z)]),
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(0, t.group ? -1 : -0.7, 0)]),
       new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.6 }),
     );
+    lead.position.copy(t.at);
+    if (t.group) lead.scale.y = 2.2;
+    t.lead = lead;
     scene.add(lead);
     const act = () => (t.pick ? openCallout(t.pick) : focusDistrict(t.group!));
     t.t.el.addEventListener("click", act, { signal });
@@ -709,6 +713,19 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         face(b.labelIt!.mesh);
       }
       b.edges.material.opacity = hoverKey === `service:${b.key}` ? 1 : b.m.material.visible ? 0.6 : 0.9;
+    }
+    // district tags sit above their tallest tower, and above the detail card while one of its services is open
+    for (const t of tags) {
+      if (!t.group) continue;
+      let top = -Infinity;
+      for (const b of buildings) if (b.group === t.group) top = Math.max(top, b.by + b.m.scale.y + 1.1);
+      if (top === -Infinity) continue;
+      const cardHere = coIt.mesh.visible && open?.kind === "service" && buildings.some((b) => b.key === open.key && b.group === t.group);
+      const want = top + (cardHere ? 0.8 + coIt.worldH + 1.4 : 3.6);
+      const y = t.it!.mesh.position.y + (want - t.it!.mesh.position.y) * 0.12;
+      t.it!.mesh.position.y = y;
+      t.lead!.position.y = y;
+      t.lead!.scale.y = Math.max(0.5, y - top - 0.3);
     }
     tags.forEach((t) => face(t.it!.mesh));
     if (coIt.mesh.visible) face(coIt.mesh);

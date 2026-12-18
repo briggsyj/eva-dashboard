@@ -102,7 +102,9 @@ export class Surfaces {
     this.renderer = renderer;
     this.camera = camera;
     this.canvas = renderer.domElement as HicCanvas;
-    this.mode = force === "css3d" || !hicSupported() ? "css3d" : "hic";
+    // HTML-in-Canvas is still an experiment and draws wrongly in some Chrome builds (panels out of step with
+    // their textures), so CSS 3D is the default and HTML-in-Canvas is opt-in (?render=hic)
+    this.mode = force === "hic" && hicSupported() ? "hic" : "css3d";
     if (this.mode === "hic") {
       this.gl = renderer.getContext() as HicGL;
       this.canvas.setAttribute("content", "drawable");
