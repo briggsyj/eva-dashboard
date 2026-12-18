@@ -42,8 +42,6 @@ export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "
 
 const WORD: Record<BeatStatus, string> = { 0: "DOWN", 1: "NOMINAL", 2: "PENDING", 3: "STANDBY" };
 const TAG: Record<BeatStatus, string> = { 0: "LOST", 1: "UP", 2: "PENDING", 3: "STANDBY" };
-/** a standby monitor whose last check failed is planned downtime: say so without raising the alarm */
-const tagOf = (m: MonitorView) => (m.status === 3 && m.lastBeat === 0 ? "STANDBY·DOWN" : TAG[m.status]);
 /** header plate per overall state; ALL NOMINAL, ALERT and LINK LOST are unchanged */
 const PLATE = {
   down: { tone: "alert", label: "ALERT", jp: "非常" },
@@ -149,7 +147,7 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
+type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing" };
 
 /** Copies text; the async clipboard API needs https, so plain-http LAN pages fall back to execCommand. */
 async function copyText(text: string): Promise<boolean> {
@@ -183,7 +181,7 @@ function Quicklink({ it }: { it: Item }) {
         <small>{copied === "fail" ? it.copy : it.description}</small>
       </span>
       {copied && <span className="ql-tag ql-copied">{copied === "ok" ? "COPIED" : "COPY FAILED"}</span>}
-      {!copied && typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{it.plannedDown ? "STANDBY · DOWN" : WORD[it.state]}</span>}
+      {!copied && typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{WORD[it.state]}</span>}
       {it.state === "missing" && <span className="ql-tag">NO MONITOR</span>}
       <span className="lamp" data-s={it.state} aria-label={typeof it.state === "number" ? WORD[it.state] : undefined} role={typeof it.state === "number" ? "img" : undefined} />
     </>
@@ -219,7 +217,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     return {
       key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
-      plannedDown: m?.status === 3 && m.lastBeat === 0,
     } as Item;
   });
   const serviceMonitors = services.flatMap((s) => {
@@ -231,7 +228,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
     .filter((m: MonitorView) => !matched.has(m.ref) && !m.ref.startsWith("check:"))
-    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status, plannedDown: m.status === 3 && m.lastBeat === 0 }));
+    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
 
@@ -271,7 +268,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   // the hex field is the fleet: calm when nominal, an incident spreading over it in proportion to what is affected
   const reach = sum.total ? troubled.length / sum.total : 0;
-  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${tagOf(m)}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
+  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${TAG[m.status]}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
   const pings = serviceMonitors.flatMap(({ m }) => (m.status !== 0 && m.ping != null ? [m.ping] : [])).sort((a, b) => a - b);
   const median = pings.length ? Math.round(pings[Math.floor(pings.length / 2)]) : null;
 
