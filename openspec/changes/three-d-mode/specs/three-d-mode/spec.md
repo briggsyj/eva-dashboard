@@ -55,11 +55,15 @@ Tapping a structure, building or name tag SHALL open a detail card, and a tour b
 - **THEN** a card shows the service's state, current and median response time, 24 h uptime, recent history and an OPEN or COPY action
 
 ### Requirement: Surface fallback
-3D panels SHALL be drawn into the WebGL scene with HTML-in-Canvas when the browser supports it, and otherwise placed with CSS 3D transforms. Both SHALL keep panels clickable and focusable. Without WebGL, `/3d` SHALL show a notice with a link to the Default page.
+3D panels SHALL be placed with CSS 3D transforms by default. With `?render=hic` and a browser that supports HTML-in-Canvas, they SHALL instead be drawn into the WebGL scene with HTML-in-Canvas. Both SHALL keep panels clickable and focusable. Without WebGL, `/3d` SHALL show a notice with a link to the Default page.
 
-#### Scenario: Browser without HTML-in-Canvas
-- **WHEN** the browser has WebGL but not HTML-in-Canvas
-- **THEN** the scene uses CSS 3D panels and works the same
+#### Scenario: Default drawing
+- **WHEN** a browser that supports HTML-in-Canvas opens `/3d`
+- **THEN** the panels are CSS 3D panels
+
+#### Scenario: Opt in
+- **WHEN** a browser that supports HTML-in-Canvas opens `/3d/prism?render=hic`
+- **THEN** the panels are drawn into the WebGL scene
 
 ### Requirement: 3D loads on demand
 three.js and the scene code SHALL be bundled with the app, served by it, and fetched only when a 3D page opens.

@@ -14,6 +14,8 @@ John's first look at the 3D mode (18 Dec):
 - Geofront: hovering a building or machine names it (pointer cursor, brighter outline). While a district is in focus, every building in it shows its name and response time on a label with a lead line down to its tower.
 - Geofront: the detail card is framed inside the free area between the header and the tour bar, so it is never cut off.
 - Geofront buildings restyled as Tokyo-3 towers: octagonal shafts with strip windows, a hazard-striped foot, a stepped crown with a glowing line, and an antenna with a blinking beacon in the service's status colour (fast blink when down).
+- Panels are drawn with CSS 3D by default; HTML-in-Canvas is opt-in with `?render=hic`. John's Chrome drew HTML-in-Canvas panels as orange and dark blocks out of step with their text (18 Dec, still there after removing the blur), which could not be reproduced here; the API is still experimental.
+- District tags sit above their tallest tower, and rise above the detail card while one of their services is open (John: "align the name higher so they don't overlap").
 - CSS 3D fallback no longer blurs panels while the prism turns (Safari draws filtered 3D elements out of place; the likely cause of the yellow areas).
 
 ## Capabilities

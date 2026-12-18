@@ -24,3 +24,4 @@ The detail card SHALL be framed between the bottom of the header and the top of 
 #### Scenario: Tap a building
 - **WHEN** a person taps a building
 - **THEN** the whole card is visible and not covered by the header or the tour bar
+
