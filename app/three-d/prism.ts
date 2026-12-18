@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
-import { box, hostChip, incident, monitored, put, stat, tile, verdict, watermark, plate, type Piece } from "./ui";
+import { box, hostChip, incident, monitored, put, stat, tile, verdict, plate, type Piece } from "./ui";
 
 interface Item {
   it: Surface;
@@ -68,13 +68,56 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     return f;
   };
   const left = -FW / 2, top = FH / 2;
+
+  // back layer of a face (grid, border, giant outlined word), drawn in WebGL rather than as a DOM panel:
+  // a face-sized DOM layer behind the tiles is what Chrome on a 2x Mac drew over them (orange and dark blocks)
+  const backdrop = (face: Face, word: string, pxW: number, pxH: number) => {
+    const S = 2, cv = document.createElement("canvas");
+    cv.width = pxW * S;
+    cv.height = pxH * S;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const family = getComputedStyle(host).getPropertyValue("--eva-display").trim() || "sans-serif";
+    const draw = () => {
+      const c = cv.getContext("2d")!;
+      c.setTransform(S, 0, 0, S, 0, 0);
+      c.clearRect(0, 0, pxW, pxH);
+      c.fillStyle = "rgba(10,5,6,.55)";
+      c.fillRect(0, 0, pxW, pxH);
+      c.strokeStyle = "rgba(240,135,36,.07)";
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let x = 0; x < pxW; x += 28) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, pxH); }
+      for (let y = 0; y < pxH; y += 28) { c.moveTo(0, y + 0.5); c.lineTo(pxW, y + 0.5); }
+      c.stroke();
+      c.strokeStyle = "rgba(240,135,36,.25)";
+      c.strokeRect(0.5, 0.5, pxW - 1, pxH - 1);
+      c.font = `400 230px ${family}`;
+      if ("letterSpacing" in c) (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "9px";
+      c.textBaseline = "alphabetic";
+      c.lineWidth = 2;
+      c.strokeStyle = "rgba(240,135,36,.28)";
+      c.strokeText(word, 10, pxH - 14);
+      tex.needsUpdate = true;
+    };
+    draw();
+    document.fonts?.load(`400 230px ${family}`, word).then(() => !signal.aborted && draw(), () => {});
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(FW, (FW * pxH) / pxW),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+    );
+    mesh.position.z = -0.14;
+    face.root.add(mesh);
+    signal.addEventListener("abort", () => { tex.dispose(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); });
+  };
   const wmH = Math.round((1100 * FH) / FW);
 
   // ---- STATUS ----
   const status = newFace("STATUS", "status");
   const vw = isPhone ? FW * 0.96 : FW * 0.56;
   const vItem = place(status, live(verdict(640)).el, vw, isPhone ? 0 : left + vw / 2 + 0.04, top - (vw * 250) / 640 / 2 - (isPhone ? 0.02 : 0.05), 0.12);
-  place(status, watermark("状態", 1100, wmH).el, FW, 0, 0, -0.14, { interactive: false });
+  backdrop(status, "状態", 1100, wmH);
   const stats = [
     stat("ONLINE", "稼働", (m) => [`${m.summary.up}/${m.summary.total}`, "MONITORS UP", m.services.some((x) => x.s === 0) ? "alert" : "ok"]),
     stat("24H UPTIME", "稼働率", (m) => [m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%", "AVERAGE"]),
@@ -110,7 +153,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const ph = (pw * 92) / 560;
   first.groups.forEach((g, gi) => {
     const f = newFace(g.toUpperCase(), "group", g);
-    place(f, watermark(g.toUpperCase(), 1100, wmH).el, FW, 0, 0, -0.14, { interactive: false });
+    backdrop(f, g.toUpperCase(), 1100, wmH);
     const pl = plate(`SEC-${String(gi + 1).padStart(2, "0")}`, g.toUpperCase(), 560);
     const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
     updaters.push((m) => {
@@ -144,7 +187,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   let bars: { group: THREE.Group; by: number; warn: number } | null = null;
   if (first.hosts.length || first.internet) {
     const f = newFace("SYSTEM", "system");
-    place(f, watermark("系統", 1100, wmH).el, FW, 0, 0, -0.14, { interactive: false });
+    backdrop(f, "系統", 1100, wmH);
     const pl = plate("SYS-01", "SYSTEM", 560);
     const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
     updaters.push((m) => pl.set(m.hosts.length ? `${m.hosts.filter((h) => h.s === 1).length}/${m.hosts.length} REACHABLE` : "", m.hosts.some((h) => h.s === 0)));
@@ -373,7 +416,11 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       const a = (i / N) * Math.PI * 2 + prism.rotation.y;
       const front = Math.cos(a);
       const dim = THREE.MathUtils.clamp(1 - (front - 0.55) / 0.45, 0, 1);
+      // CSS 3D: only faces turned towards the camera keep their DOM panels. Every shown panel is a GPU layer,
+      // and with all faces up Chrome on a 2x Mac runs out of tile memory (orange and dark blocks).
+      const shown = surfaces.mode !== "css3d" || front > 0.9;
       for (const x of f.items) {
+        x.it.mesh.visible = shown;
         // depth: closed faces lie flat, the open face stands out, tiles arrive in turn
         const e = ease(THREE.MathUtils.clamp(f.open * 1.6 - x.k * 0.045, 0, 1));
         x.lift += ((x.hover ? 0.07 : 0) - x.lift) * 0.2;
