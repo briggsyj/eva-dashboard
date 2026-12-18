@@ -116,8 +116,8 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   // ---- STATUS: the summary and every service's link lead; the overall word is a small chip ----
   const status = newFace("STATUS", "status");
   backdrop(status, "状態", 1100, wmH);
-  const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * 210) / 640;
-  const ovItem = place(status, live(overview(640)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
+  const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * (isPhone ? 240 : 210)) / 640;
+  const ovItem = place(status, live(overview(640, isPhone)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
   const ovPiece = updaters.length - 1;
   const stats = [
     stat("24H UPTIME", "稼働率", (m) => [m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%", "AVERAGE"], 420),
@@ -125,28 +125,29 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   ];
   let linksTop: number;
   if (isPhone) {
-    const sw = (ovW - 0.04) / 2, sh = (sw * 118) / 420;
-    const sy = ovItem.y - ovH / 2 - 0.05 - sh / 2;
-    stats.forEach((p, i) => place(status, live(p).el, sw, -ovW / 2 + sw / 2 + i * (sw + 0.04), sy, 0.06));
-    linksTop = sy - sh / 2 - 0.07;
+    // phones: uptime and response ride in the summary's counts row, so the links get the room
+    linksTop = ovItem.y - ovH / 2 - 0.06;
   } else {
     const sw = FW - ovW - 0.16, sh = (ovH - 0.04) / 2;
     stats.forEach((p, i) => place(status, live(p).el, sw, left + ovW + 0.08 + sw / 2, ovItem.y + ovH / 2 - sh / 2 - i * (sh + 0.04), 0.06));
     linksTop = ovItem.y - ovH / 2 - 0.07;
   }
-  // every service as a compact link, in config order, sized to fit what is left of the face
+  // every service as a compact link, in config order, sized to fit what is left of the face.
+  // Phones keep two columns of large, tall links (thumb-sized); desktops add columns until the grid fits.
   {
     const list = first.groups.flatMap((g) => first.services.filter((x) => x.group === g));
-    const W = FW * 0.96, H = linksTop - (-top + 0.05), gap = 0.025;
+    const W = FW * 0.96, H = linksTop - (-top + 0.04), gap = isPhone ? 0.03 : 0.025;
+    const pxW = isPhone ? 205 : 260;
     let cols = isPhone ? 2 : 4;
-    const chipH = (c: number) => (((W - gap * (c - 1)) / c) * 56) / 260;
-    while (cols < 8 && Math.ceil(list.length / cols) * (chipH(cols) + gap) > H) cols++;
+    const natH = (c: number) => (((W - gap * (c - 1)) / c) * 56) / pxW;
+    while (!isPhone && cols < 8 && Math.ceil(list.length / cols) * (natH(cols) + gap) > H) cols++;
+    const rows = Math.max(1, Math.ceil(list.length / cols));
     const cw = (W - gap * (cols - 1)) / cols;
-    const ch = Math.min(chipH(cols), H / Math.max(1, Math.ceil(list.length / cols)) - gap);
-    const k = ch / chipH(cols); // shrink further when even 8 columns do not fit
+    const ch = Math.min(natH(cols), H / rows - gap);
+    const pxH = Math.round((pxW * ch) / cw);
     list.forEach((x, i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      place(status, live(link(x)).el, cw * k, -W / 2 + cw / 2 + c * (cw + gap), linksTop - ch / 2 - r * (ch + gap), 0.05);
+      place(status, live(link(x, pxW, pxH)).el, cw, -W / 2 + cw / 2 + c * (cw + gap), linksTop - ch / 2 - r * (ch + gap), 0.05);
     });
   }
 

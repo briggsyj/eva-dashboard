@@ -82,8 +82,8 @@ export function tile(x: SceneService, w = 300): Piece {
 }
 
 /** compact service link for the STATUS face: icon, name and a status lamp */
-export function link(x: SceneService, w = 260): Piece {
-  const el = box("tile lk", w, 56, "");
+export function link(x: SceneService, w = 260, h = 56): Piece {
+  const el = box("tile lk", w, h, "");
   const inner = `${icon(x)}<b>${esc(x.name)}</b><i class="lk-s mono"></i>`;
   const label = x.copy ? `${x.name}: copy ${x.copy}` : x.name;
   el.innerHTML = x.copy
@@ -109,8 +109,8 @@ export function link(x: SceneService, w = 260): Piece {
 }
 
 /** STATUS summary: how many services answer, counts by state, and what is down for how long */
-export function overview(w = 640): Piece {
-  const el = box("ov", w, 210, `<div class="ov-top"><span class="ov-site mono"></span><span class="ov-state"></span></div><div class="ov-main"><b class="ov-n mono"></b><span class="ov-l">SERVICES ONLINE<br><span class="ov-jp">稼働中</span></span></div><div class="ov-counts"></div><p class="ov-line mono"></p>`);
+export function overview(w = 640, meta = false): Piece {
+  const el = box("ov", w, meta ? 240 : 210, `<div class="ov-top"><span class="ov-site mono"></span><span class="ov-state"></span></div><div class="ov-main"><b class="ov-n mono"></b><span class="ov-l">SERVICES ONLINE<br><span class="ov-jp">稼働中</span></span></div><div class="ov-counts"></div>${meta ? '<span class="ov-meta mono"></span>' : ""}<p class="ov-line mono"></p>`);
   return {
     el,
     update(m) {
@@ -124,6 +124,7 @@ export function overview(w = 640): Piece {
       const counts = [[0, "DOWN"], [2, "PENDING"], [3, "STANDBY"]] as const;
       const html = counts.filter(([s]) => n(s)).map(([s, w]) => `<span data-s="${s}">${n(s)} ${w}</span>`).join("") || `<span data-s="1">ALL RESPONDING</span>`;
       if (el.querySelector(".ov-counts")!.innerHTML !== html) el.querySelector(".ov-counts")!.innerHTML = html;
+      if (meta) put(el, ".ov-meta", `${m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%"} UPTIME · ${m.summary.median == null ? "—" : m.summary.median + " ms"} MEDIAN`);
       const now = Date.now();
       put(el, ".ov-line", m.stale
         ? "Status source offline · last known state"
