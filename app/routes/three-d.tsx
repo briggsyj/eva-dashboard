@@ -62,8 +62,15 @@ export default function ThreeD({ loaderData }: Route.ComponentProps) {
   const sizeClass = useSizeClass();
   const [params] = useSearchParams();
   const force = params.get("render") === "css" ? ("css3d" as const) : null;
+  // the open face or place lives in ?page= so it can be bookmarked; kept across rebuilds, read once per scene
+  const pageRef = useRef<string | null>(params.get("page"));
+  const sceneRef = useRef(scene);
+  if (sceneRef.current !== scene) {
+    sceneRef.current = scene;
+    pageRef.current = params.get("page");
+  }
 
-  const pageRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLParagraphElement>(null);
   const handle = useRef<SceneHandle<SceneModel> | null>(null);
@@ -75,9 +82,17 @@ export default function ThreeD({ loaderData }: Route.ComponentProps) {
 
   // build the scene (three.js loads here, on demand), rebuild when the layout or the viewport changes
   useEffect(() => {
-    if (!webgl || !sizeClass || !stageRef.current || !pageRef.current || !hintRef.current) return;
+    if (!webgl || !sizeClass || !stageRef.current || !rootRef.current || !hintRef.current) return;
     let gone = false;
-    const opts = { host: stageRef.current, overlay: pageRef.current, hint: hintRef.current, force };
+    const onPage = (p: string | null) => {
+      pageRef.current = p;
+      const u = new URL(location.href);
+      if (p) u.searchParams.set("page", p);
+      else u.searchParams.delete("page");
+      // replace, not push: turning the prism should not fill the back button's history
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    };
+    const opts = { host: stageRef.current, overlay: rootRef.current, hint: hintRef.current, force, page: pageRef.current, onPage };
     const load = scene === "geofront" ? import("~/three-d/geofront") : import("~/three-d/prism");
     load
       .then((mod) => {
@@ -103,7 +118,7 @@ export default function ThreeD({ loaderData }: Route.ComponentProps) {
 
   return (
     <EvaShell theme="original">
-      <div className="three-page" ref={pageRef} data-stale={stale ? "" : undefined} data-render={mode ?? undefined}>
+      <div className="three-page" ref={rootRef} data-stale={stale ? "" : undefined} data-render={mode ?? undefined}>
         <div className="three-stage" ref={stageRef} />
         {webgl === null || (webgl && !mode && !error) ? <div className="three-loading">LOADING 3D…</div> : null}
         <TopBar className="three-top" title={title} nextAt={nextAt} stale={stale} overall={model.summary.overall} mode={scene} />

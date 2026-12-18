@@ -3,7 +3,7 @@
 // front) and only the face you are on stands out in full depth.
 import * as THREE from "three";
 import { groupState, type SceneModel } from "~/lib/scene-model";
-import { dust, ease, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
+import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
 import { box, hostChip, incident, monitored, put, stat, tile, verdict, watermark, plate, type Piece } from "./ui";
 
@@ -34,7 +34,7 @@ interface Face {
 type Ring = { k: "cpu" | "mem" | "disk"; arc: THREE.Mesh; rr: number; v?: number; target?: number };
 
 export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneModel> {
-  const { host, overlay, hint, force } = opts;
+  const { host, overlay, hint, force, page, onPage } = opts;
   const env = setup(host, { fov: 36, force, fog: new THREE.FogExp2(0x060405, 0.07) });
   const { renderer, scene, camera, surfaces, size, signal } = env;
   const reduced = reducedMotion();
@@ -254,6 +254,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const tabs = [...bar.querySelectorAll<HTMLButtonElement>("button")];
 
   let cur = 0, angle = 0;
+  let intro = true;
   const tw = tweener(reduced);
   const go = (i: number) => {
     i = ((i % N) + N) % N;
@@ -264,6 +265,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     const leaving = faces[cur];
     cur = i;
     tabs.forEach((t, k) => t.setAttribute("aria-current", String(k === i)));
+    if (!intro) onPage?.(i === 0 ? null : slug(faces[i].key));
     const arriving = faces[i];
     tw.add(650 + Math.abs(delta) * 130, (t) => {
       const e = ease(t);
@@ -349,8 +351,10 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   };
   update(first);
 
-  // intro
-  go(0);
+  // intro: open on the bookmarked face, if any
+  const startAt = page ? faces.findIndex((f) => slug(f.key) === page) : -1;
+  go(Math.max(0, startAt));
+  intro = false;
 
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {

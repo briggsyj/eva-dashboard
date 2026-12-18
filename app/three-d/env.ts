@@ -17,7 +17,14 @@ export interface SceneOptions {
   /** a line of how-to text under the scene */
   hint: HTMLElement;
   force?: SurfaceMode | null;
+  /** the page to open on: a prism face or a geofront place, as a slug (see `slug`) */
+  page?: string | null;
+  /** called when the person moves to another page (null = the scene's start page) */
+  onPage?: (page: string | null) => void;
 }
+
+/** a URL-friendly name for a face, group or host: lower case, runs of other characters become one dash */
+export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export interface SceneHandle<M> {
   mode: SurfaceMode;
