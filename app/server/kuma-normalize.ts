@@ -83,7 +83,6 @@ export function parseHeartbeats(raw: unknown, monitors: readonly PageMonitor[], 
       pings: shown.map((b) => num(b.ping)),
       message: quiet ? (lastAt ? `No heartbeat since ${lastAt.slice(11, 16)} UTC (paused?)${last ? ` · last: ${str(last.msg)}` : ""}` : "No heartbeats (paused?)") : last ? str(last.msg) : "No heartbeat yet",
       since: quiet ? lastAt : since,
-      ...(quiet && last ? { lastBeat: asStatus(last.status) } : {}),
     };
   });
 }
