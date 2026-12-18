@@ -36,6 +36,7 @@ Edits apply live, with no restart: see [Live reload](#live-reload). If the file 
 | `site` | no | Name on the hero nameplate (default: the `title`) |
 | `favicon` | no | Browser-tab and phone home-screen icon (default: an orange hexagon). Either an image file (`.svg`, `.png`, `.jpg` or `.ico`) next to `services.yaml`, e.g. `favicon: favicon.svg`, mounted into the container (see below), or an `http(s)://` or `data:image/…` URL. An SVG is turned into a PNG for the home screen |
 | `network` | no | Label of the map's centre node (default `HOME-NET`) |
+| `view` | no | What `/` opens for a browser that has not picked a view yet: `default` (the normal page, the default), `prism` or `geofront` (the 3D scenes; `3d` means `prism`). Handy for a wall screen. A browser that picks a view with the header switch keeps its own choice |
 | `hosts` | no | Machines shown on the map, see below |
 | `services` | yes | Quicklinks, see below |
 

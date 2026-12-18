@@ -408,3 +408,15 @@ describe("URL checks (dashboard-config: check)", () => {
   });
   it("no checks by default", () => expect(load({ services: [svc()] }).checks).toEqual([]));
 });
+
+describe("Starting view setting", () => {
+  it("defaults to the Default page", () => {
+    expect(load({ services: [svc()] }).view).toBe("default");
+  });
+  it.each([["3d", "prism"], ["Prism", "prism"], ["geofront", "geofront"], ["default", "default"]])("view: %s -> %s", (v, want) => {
+    expect(load({ view: v, services: [svc()] }).view).toBe(want);
+  });
+  it("Bad value: names view and the allowed values", () => {
+    expect(problems({ view: "map", services: [svc()] })).toMatch(/view must be one of default, 3d, prism or geofront/);
+  });
+});

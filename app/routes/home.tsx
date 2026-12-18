@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRevalidator } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { redirect } from "react-router";
 import type { Route } from "./+types/home";
 import { EvaShell } from "~/components/evangelion/shell";
 import { EvaConnectors, CONNECTORS_ORDER } from "~/components/evangelion/connectors";
-import { EvaStatusPlate, type EvaStatusTone } from "~/components/evangelion/sync/status-plate";
 import { EvaHexField, type EvaHexFieldTag } from "~/components/evangelion/hex-field";
 import { EvaAlertFlash } from "~/components/evangelion/alert-flash";
 import { Outage } from "~/components/Outage";
@@ -11,131 +10,27 @@ import { EvaStatTile } from "~/components/evangelion/sync/stat-tile";
 import { Icon } from "~/components/Icon";
 import { summarise } from "~/lib/status";
 import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
-import { configStatus, getConfig } from "~/server/config.server";
-import { getStatus } from "~/server/status.server";
-import { getSystem } from "~/server/glances.server";
-import { warmIcons } from "~/server/icons.server";
+import { getConfig } from "~/server/config.server";
+import { loadPage, viewFromCookie } from "~/server/page-data.server";
+import { TopBar, useConfigReload, useMounted, usePoll } from "~/components/live";
+import { copyText } from "~/lib/copy";
 import { SystemSection } from "~/components/SystemSection";
 import { Terrain } from "~/components/Terrain";
 
-export async function loader() {
-  const cfg = getConfig();
-  warmIcons(cfg.services.map((s) => s.iconSrc));
-  return {
-    title: cfg.title,
-    services: cfg.services,
-    internet: cfg.internet,
-    network: cfg.network,
-    site: cfg.site,
-    hosts: cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })),
-    system: (await getSystem(cfg.hosts)) as SystemPayload,
-    systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
-    groups: cfg.groups,
-    status: await getStatus(),
-    pollMs: Number(process.env.POLL_HEARTBEAT_MS ?? 30_000),
-    configVersion: configStatus().version,
-    configError: configStatus().error,
-  };
+export async function loader({ request }: Route.LoaderArgs) {
+  // a browser that picked 3D (or a site that starts in 3D) goes straight to its scene
+  const picked = viewFromCookie(request.headers.get("cookie"));
+  const view = picked ?? getConfig().view;
+  if (view !== "default") throw redirect(`/3d/${view}`);
+  return loadPage();
 }
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "HOME // STATUS" }];
 
 const WORD: Record<BeatStatus, string> = { 0: "DOWN", 1: "NOMINAL", 2: "PENDING", 3: "STANDBY" };
 const TAG: Record<BeatStatus, string> = { 0: "LOST", 1: "UP", 2: "PENDING", 3: "STANDBY" };
-/** a standby monitor whose last check failed is planned downtime: say so without raising the alarm */
-const tagOf = (m: MonitorView) => (m.status === 3 && m.lastBeat === 0 ? "STANDBY·DOWN" : TAG[m.status]);
-/** header plate per overall state; ALL NOMINAL, ALERT and LINK LOST are unchanged */
-const PLATE = {
-  down: { tone: "alert", label: "ALERT", jp: "非常" },
-  pending: { tone: "warn", label: "PENDING", jp: "保留" },
-  standby: { tone: "neutral", label: "STANDBY", jp: "待機" },
-  nominal: { tone: "ok", label: "NOMINAL", jp: "正常" },
-} satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
-const pad = (n: number) => String(n).padStart(2, "0");
 const pct = (v: number | null) => (v == null ? "—" : (v * 100).toFixed(v >= 0.9995 ? 2 : 1));
 const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
-
-/** True after hydration; times are formatted in the viewer's zone, so only then. */
-function useMounted() {
-  const [m, setM] = useState(false);
-  useEffect(() => setM(true), []);
-  return m;
-}
-
-/** Polls /api/status; pauses while the tab is hidden and refreshes when it comes back. */
-function usePoll<T>(url: string, initial: T, intervalMs: number, onResponse?: (res: Response) => void) {
-  const [data, setData] = useState(initial);
-  const [failed, setFailed] = useState(false);
-  const [nextAt, setNextAt] = useState<number | null>(null);
-  const lastLoad = useRef(Date.now());
-
-  const load = useCallback(async () => {
-    lastLoad.current = Date.now();
-    try {
-      const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      onResponse?.(res);
-      setData((await res.json()) as T);
-      setFailed(false);
-    } catch {
-      setFailed(true); // keep showing the last good data
-    }
-    setNextAt(Date.now() + intervalMs);
-  }, [url, intervalMs, onResponse]);
-
-  useEffect(() => {
-    setNextAt(Date.now() + intervalMs);
-    const tick = setInterval(() => !document.hidden && void load(), intervalMs);
-    const wake = () => !document.hidden && Date.now() - lastLoad.current > 5_000 && void load();
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("focus", wake);
-    return () => {
-      clearInterval(tick);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("focus", wake);
-    };
-  }, [load, intervalMs]);
-
-  return { data, failed, nextAt };
-}
-
-/**
- * Live reload: the status poll says which services.yaml version the server runs. When it differs from the one
- * this page was drawn with, reload the page's data (tiles, map, title) in place. Also tracks an error in the
- * file on disk, shown while the server keeps the last good config.
- */
-function useConfigReload(version: number, initialError: string | null) {
-  const revalidator = useRevalidator();
-  const [error, setError] = useState(initialError);
-  const latest = useRef({ version, revalidator });
-  latest.current = { version, revalidator };
-  const onResponse = useCallback((res: Response) => {
-    const raw = res.headers.get("x-config-error");
-    setError(raw ? decodeURIComponent(raw) : null);
-    const v = Number(res.headers.get("x-config-version"));
-    const { version: shown, revalidator: r } = latest.current;
-    if (v && v !== shown && r.state === "idle") void r.revalidate();
-  }, []);
-  useEffect(() => setError(initialError), [initialError]);
-  return { error, onResponse };
-}
-
-function Clock({ nextAt }: { nextAt: number | null }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const d = now == null ? null : new Date(now);
-  const left = now == null || nextAt == null ? null : Math.max(0, Math.round((nextAt - now) / 1000));
-  return (
-    <>
-      <span>SYNC <b>{left == null ? "--:--" : `${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</b></span>
-      <span>{d ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "--:--:--"}</span>
-    </>
-  );
-}
 
 function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" | "emergency" }) {
   return (
@@ -149,24 +44,7 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
-
-/** Copies text; the async clipboard API needs https, so plain-http LAN pages fall back to execCommand. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (window.isSecureContext && navigator.clipboard) return await navigator.clipboard.writeText(text).then(() => true);
-  } catch { /* fall through */ }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.setAttribute("readonly", "");
-  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-  document.body.appendChild(ta);
-  ta.select();
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch { ok = false; }
-  ta.remove();
-  return ok;
-}
+type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing" };
 
 function Quicklink({ it }: { it: Item }) {
   const [copied, setCopied] = useState<null | "ok" | "fail">(null);
@@ -183,7 +61,7 @@ function Quicklink({ it }: { it: Item }) {
         <small>{copied === "fail" ? it.copy : it.description}</small>
       </span>
       {copied && <span className="ql-tag ql-copied">{copied === "ok" ? "COPIED" : "COPY FAILED"}</span>}
-      {!copied && typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{it.plannedDown ? "STANDBY · DOWN" : WORD[it.state]}</span>}
+      {!copied && typeof it.state === "number" && it.state !== 1 && <span className="ql-tag">{WORD[it.state]}</span>}
       {it.state === "missing" && <span className="ql-tag">NO MONITOR</span>}
       <span className="lamp" data-s={it.state} aria-label={typeof it.state === "number" ? WORD[it.state] : undefined} role={typeof it.state === "number" ? "img" : undefined} />
     </>
@@ -219,7 +97,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     return {
       key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
-      plannedDown: m?.status === 3 && m.lastBeat === 0,
     } as Item;
   });
   const serviceMonitors = services.flatMap((s) => {
@@ -231,7 +108,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
     .filter((m: MonitorView) => !matched.has(m.ref) && !m.ref.startsWith("check:"))
-    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status, plannedDown: m.status === 3 && m.lastBeat === 0 }));
+    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
 
@@ -242,7 +119,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   // unexpected trouble spreads over the hex field; standby is expected, so it is listed but stays calm
   const troubled = [...down, ...pending];
   const affected = [...troubled, ...standby];
-  const plate = PLATE[sum.overall];
+
 
   useEffect(() => {
     document.title = down.length ? `(${down.length} DOWN) ${title}` : title;
@@ -271,27 +148,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   // the hex field is the fleet: calm when nominal, an incident spreading over it in proportion to what is affected
   const reach = sum.total ? troubled.length / sum.total : 0;
-  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${tagOf(m)}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
+  const tags: EvaHexFieldTag[] = affected.slice(0, 4).map((m) => ({ code: `${TAG[m.status]}·${String(m.id).padStart(2, "0")}`, label: m.name.toUpperCase() }));
   const pings = serviceMonitors.flatMap(({ m }) => (m.status !== 0 && m.ping != null ? [m.ping] : [])).sort((a, b) => a - b);
   const median = pings.length ? Math.round(pings[Math.floor(pings.length / 2)]) : null;
 
   return (
     <EvaShell theme="original">
       <div className="page" data-stale={stale ? "" : undefined}>
-        <header className="bar">
-          <div className="bar-title">
-            <span className="bar-jp">状態</span>
-            <h1>{title.split("//").map((p, i) => (i ? <span key={i}><em> // </em>{p.trim()}</span> : p.trim()))}</h1>
-          </div>
-          <div className="bar-meta">
-            <Clock nextAt={nextAt} />
-            <EvaStatusPlate
-              tone={stale ? "warn" : plate.tone}
-              label={stale ? "LINK LOST" : plate.label}
-              labelJp={stale ? "断絶" : plate.jp}
-            />
-          </div>
-        </header>
+        <TopBar title={title} nextAt={nextAt} stale={stale} overall={sum.overall} mode="default" />
 
         {configError.error && (
           <Notice
