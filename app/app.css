@@ -10,6 +10,15 @@ html, body { margin: 0; background: #060405; }
 .bar-meta { display: flex; align-items: center; gap: 22px; font: 400 18px/1 var(--eva-mono); color: var(--eu-muted); }
 .bar-meta b { color: var(--eu-ink); font-weight: 400; }
 
+/* DEFAULT | 3D switch (and PRISM | GEOFRONT in 3D) */
+.view-switch { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid color-mix(in srgb, var(--eu-accent) 50%, transparent); }
+.seg a { display: flex; align-items: center; min-height: 28px; padding: 6px 10px; font: 700 14px/1 var(--eva-telop); letter-spacing: 0.12em; color: var(--eu-ink); text-decoration: none; }
+.seg a[aria-current="page"] { background: var(--eu-accent); color: #060405; }
+.seg a:hover:not([aria-current]) { background: color-mix(in srgb, var(--eu-accent) 18%, transparent); }
+.seg a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.seg-sub { border-color: color-mix(in srgb, var(--eu-accent) 30%, transparent); }
+
 /* groups */
 .group-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .group-head h2 { margin: 0; font: 400 28px/1 var(--eva-display); letter-spacing: 0.12em; color: var(--eu-accent); }

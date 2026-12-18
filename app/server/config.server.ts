@@ -43,7 +43,12 @@ export interface DashboardConfig {
   checks: CheckTarget[];
   /** group names in order of first appearance in the YAML */
   groups: string[];
+  /** view `/` opens for a browser that has not picked one: the Default page or a 3D scene */
+  view: StartView;
 }
+
+export type StartView = "default" | "prism" | "geofront";
+const VIEWS: Record<string, StartView> = { default: "default", "3d": "prism", prism: "prism", geofront: "geofront" };
 
 type SimpleIcon = { slug: string; path: string };
 let iconIndex: Map<string, string> | null = null;
@@ -113,7 +118,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
     throw new Error("services.yaml must contain a top-level `services:` list");
   }
-  const root = doc as { title?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const root = doc as { title?: unknown; view?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
   const checks: CheckTarget[] = [];
   const seen = new Set<string>();
@@ -236,9 +241,13 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   const favicon = asText(root.favicon) || null;
   if (favicon && !faviconKind(favicon)) errors.push(`favicon must be an image file path, an http(s) URL or a data:image URL, got "${favicon.slice(0, 60)}"`);
 
+  const viewText = asText(root.view).toLowerCase() || "default";
+  const view = VIEWS[viewText];
+  if (!view) errors.push(`view must be one of default, 3d, prism or geofront, got "${asText(root.view).slice(0, 40)}"`);
+
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
   const title = asText(root.title) || "HOME // STATUS";
-  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, checks, groups: [...new Set(services.map((s) => s.group))] };
+  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, checks, groups: [...new Set(services.map((s) => s.group))], view: view ?? "default" };
 }
 
 /** What a `favicon:` value is: a data:image URL, an http(s) URL, a file path, or null when it is none of these. */

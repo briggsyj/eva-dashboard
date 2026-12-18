@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRevalidator } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { redirect } from "react-router";
 import type { Route } from "./+types/home";
 import { EvaShell } from "~/components/evangelion/shell";
 import { EvaConnectors, CONNECTORS_ORDER } from "~/components/evangelion/connectors";
@@ -11,31 +11,19 @@ import { EvaStatTile } from "~/components/evangelion/sync/stat-tile";
 import { Icon } from "~/components/Icon";
 import { summarise } from "~/lib/status";
 import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
-import { configStatus, getConfig } from "~/server/config.server";
-import { getStatus } from "~/server/status.server";
-import { getSystem } from "~/server/glances.server";
-import { warmIcons } from "~/server/icons.server";
+import { getConfig } from "~/server/config.server";
+import { loadPage, viewFromCookie } from "~/server/page-data.server";
+import { Clock, useConfigReload, useMounted, usePoll, ViewSwitch } from "~/components/live";
+import { copyText } from "~/lib/copy";
 import { SystemSection } from "~/components/SystemSection";
 import { Terrain } from "~/components/Terrain";
 
-export async function loader() {
-  const cfg = getConfig();
-  warmIcons(cfg.services.map((s) => s.iconSrc));
-  return {
-    title: cfg.title,
-    services: cfg.services,
-    internet: cfg.internet,
-    network: cfg.network,
-    site: cfg.site,
-    hosts: cfg.hosts.map(({ name, monitor, hasGlances, group, kind, via }) => ({ name, monitor, hasGlances, group, kind, via })),
-    system: (await getSystem(cfg.hosts)) as SystemPayload,
-    systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
-    groups: cfg.groups,
-    status: await getStatus(),
-    pollMs: Number(process.env.POLL_HEARTBEAT_MS ?? 30_000),
-    configVersion: configStatus().version,
-    configError: configStatus().error,
-  };
+export async function loader({ request }: Route.LoaderArgs) {
+  // a browser that picked 3D (or a site that starts in 3D) goes straight to its scene
+  const picked = viewFromCookie(request.headers.get("cookie"));
+  const view = picked ?? getConfig().view;
+  if (view !== "default") throw redirect(`/3d/${view}`);
+  return loadPage();
 }
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "HOME // STATUS" }];
@@ -51,91 +39,8 @@ const PLATE = {
   standby: { tone: "neutral", label: "STANDBY", jp: "待機" },
   nominal: { tone: "ok", label: "NOMINAL", jp: "正常" },
 } satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
-const pad = (n: number) => String(n).padStart(2, "0");
 const pct = (v: number | null) => (v == null ? "—" : (v * 100).toFixed(v >= 0.9995 ? 2 : 1));
 const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
-
-/** True after hydration; times are formatted in the viewer's zone, so only then. */
-function useMounted() {
-  const [m, setM] = useState(false);
-  useEffect(() => setM(true), []);
-  return m;
-}
-
-/** Polls /api/status; pauses while the tab is hidden and refreshes when it comes back. */
-function usePoll<T>(url: string, initial: T, intervalMs: number, onResponse?: (res: Response) => void) {
-  const [data, setData] = useState(initial);
-  const [failed, setFailed] = useState(false);
-  const [nextAt, setNextAt] = useState<number | null>(null);
-  const lastLoad = useRef(Date.now());
-
-  const load = useCallback(async () => {
-    lastLoad.current = Date.now();
-    try {
-      const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      onResponse?.(res);
-      setData((await res.json()) as T);
-      setFailed(false);
-    } catch {
-      setFailed(true); // keep showing the last good data
-    }
-    setNextAt(Date.now() + intervalMs);
-  }, [url, intervalMs, onResponse]);
-
-  useEffect(() => {
-    setNextAt(Date.now() + intervalMs);
-    const tick = setInterval(() => !document.hidden && void load(), intervalMs);
-    const wake = () => !document.hidden && Date.now() - lastLoad.current > 5_000 && void load();
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("focus", wake);
-    return () => {
-      clearInterval(tick);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("focus", wake);
-    };
-  }, [load, intervalMs]);
-
-  return { data, failed, nextAt };
-}
-
-/**
- * Live reload: the status poll says which services.yaml version the server runs. When it differs from the one
- * this page was drawn with, reload the page's data (tiles, map, title) in place. Also tracks an error in the
- * file on disk, shown while the server keeps the last good config.
- */
-function useConfigReload(version: number, initialError: string | null) {
-  const revalidator = useRevalidator();
-  const [error, setError] = useState(initialError);
-  const latest = useRef({ version, revalidator });
-  latest.current = { version, revalidator };
-  const onResponse = useCallback((res: Response) => {
-    const raw = res.headers.get("x-config-error");
-    setError(raw ? decodeURIComponent(raw) : null);
-    const v = Number(res.headers.get("x-config-version"));
-    const { version: shown, revalidator: r } = latest.current;
-    if (v && v !== shown && r.state === "idle") void r.revalidate();
-  }, []);
-  useEffect(() => setError(initialError), [initialError]);
-  return { error, onResponse };
-}
-
-function Clock({ nextAt }: { nextAt: number | null }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const d = now == null ? null : new Date(now);
-  const left = now == null || nextAt == null ? null : Math.max(0, Math.round((nextAt - now) / 1000));
-  return (
-    <>
-      <span>SYNC <b>{left == null ? "--:--" : `${pad(Math.floor(left / 60))}:${pad(left % 60)}`}</b></span>
-      <span>{d ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : "--:--:--"}</span>
-    </>
-  );
-}
 
 function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" | "emergency" }) {
   return (
@@ -150,23 +55,6 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
 }
 
 type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing"; plannedDown?: boolean };
-
-/** Copies text; the async clipboard API needs https, so plain-http LAN pages fall back to execCommand. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (window.isSecureContext && navigator.clipboard) return await navigator.clipboard.writeText(text).then(() => true);
-  } catch { /* fall through */ }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.setAttribute("readonly", "");
-  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-  document.body.appendChild(ta);
-  ta.select();
-  let ok = false;
-  try { ok = document.execCommand("copy"); } catch { ok = false; }
-  ta.remove();
-  return ok;
-}
 
 function Quicklink({ it }: { it: Item }) {
   const [copied, setCopied] = useState<null | "ok" | "fail">(null);
@@ -284,6 +172,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <h1>{title.split("//").map((p, i) => (i ? <span key={i}><em> // </em>{p.trim()}</span> : p.trim()))}</h1>
           </div>
           <div className="bar-meta">
+            <ViewSwitch mode="default" />
             <Clock nextAt={nextAt} />
             <EvaStatusPlate
               tone={stale ? "warn" : plate.tone}
