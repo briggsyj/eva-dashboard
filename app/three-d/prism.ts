@@ -299,25 +299,32 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   let cur = 0, angle = 0;
   let intro = true;
   const tw = tweener(reduced);
-  const go = (i: number) => {
+  const STEP = (Math.PI * 2) / N;
+  let gen = 0; // a newer turn or a drag cancels the running one
+  const go = (i: number, fling = false) => {
     i = ((i % N) + N) % N;
     const from = angle;
-    let delta = (((i - cur) % N) + N) % N;
-    if (delta > N / 2) delta -= N;
-    const to = from - (delta / N) * Math.PI * 2;
+    const base = -i * STEP;
+    const to = base + Math.PI * 2 * Math.round((from - base) / (Math.PI * 2));
+    const faces_ = Math.abs(to - from) / STEP;
     const leaving = faces[cur];
     cur = i;
     tabs.forEach((t, k) => t.setAttribute("aria-current", String(k === i)));
     if (!intro) onPage?.(i === 0 ? null : slug(faces[i].key));
     const arriving = faces[i];
-    tw.add(650 + Math.abs(delta) * 130, (t) => {
-      const e = ease(t);
+    const g = ++gen;
+    const z0 = camZ, bump = fling ? 0 : 0.35 + faces_ * 0.15;
+    tw.add((fling ? 240 : 420) + faces_ * 100, (t) => {
+      if (g !== gen) return;
+      const e = fling ? 1 - (1 - t) ** 3 : ease(t);
       angle = lerp(from, to, e);
-      camZ = fit() + Math.sin(Math.PI * t) * (0.7 + Math.abs(delta) * 0.2);
+      camZ = lerp(z0, fit(), e) + Math.sin(Math.PI * t) * bump;
       if (leaving !== arriving) leaving.open = Math.min(leaving.open, 1 - e);
-      for (const f of faces) for (const x of f.items) x.it.u.uShift.value = reduced ? 0 : Math.sin(Math.PI * t) * 0.8;
+      for (const f of faces) for (const x of f.items) x.it.u.uShift.value = reduced || fling ? 0 : Math.sin(Math.PI * t) * 0.8;
     }, () => {
-      tw.add(900, (t) => (arriving.open = t));
+      if (g !== gen) return;
+      const o0 = arriving.open;
+      tw.add(500, (t) => { if (g === gen) arriving.open = lerp(o0, 1, ease(t)); });
     });
   };
   tabs.forEach((t) => (t.onclick = () => go(Number(t.dataset.i))));
@@ -326,16 +333,78 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     if (e.key === "ArrowRight") go(cur + 1);
     if (e.key === "ArrowLeft") go(cur - 1);
   }, { signal });
-  let sx: number | null = null, sy0 = 0;
-  host.addEventListener("pointerdown", (e) => { sx = e.clientX; sy0 = e.clientY; }, { signal });
-  addEventListener("pointerup", (e) => {
-    if (sx == null) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy0;
-    sx = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) go(cur + (dx < 0 ? 1 : -1));
+
+  // swipe: the prism follows the finger, and on release snaps (with the flick's speed) to the nearest face
+  const drag = { id: -1, x0: 0, y0: 0, a0: 0, s0: 0, on: false, until: 0, pts: [] as { x: number; t: number }[] };
+  const perPx = () => (STEP * 1.25) / Math.max(320, size.w);
+  host.addEventListener("pointerdown", (e) => {
+    if (drag.id !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
+    Object.assign(drag, { id: e.pointerId, x0: e.clientX, y0: e.clientY, a0: angle, s0: angle, on: false, pts: [{ x: e.clientX, t: e.timeStamp }] });
   }, { signal });
+  addEventListener("pointermove", (e) => {
+    if (e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.on) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+      drag.on = true;
+      drag.a0 = angle - dx * perPx(); // no jump from the dead zone
+      gen++;
+      for (const f of faces) for (const x of f.items) x.it.u.uShift.value = 0;
+    }
+    angle = drag.a0 + dx * perPx();
+    const off = Math.abs(angle + cur * STEP - Math.PI * 2 * Math.round((angle + cur * STEP) / (Math.PI * 2))) / STEP;
+    faces[cur].open = Math.min(faces[cur].open, Math.max(0, 1 - off * 2.5));
+    drag.pts.push({ x: e.clientX, t: e.timeStamp });
+    while (drag.pts.length > 2 && e.timeStamp - drag.pts[0].t > 90) drag.pts.shift();
+  }, { signal });
+  const release = (e: PointerEvent) => {
+    if (e.pointerId !== drag.id) return;
+    drag.id = -1;
+    if (!drag.on) return;
+    drag.on = false;
+    drag.until = e.timeStamp + 300; // swallow the click that ends a drag
+    const p0 = drag.pts[0], dt = Math.max(16, e.timeStamp - p0.t);
+    const v = (e.clientX - p0.x) / dt; // px per ms
+    // faces moved since the drag began, plus a little coast from the flick's speed; a third of a face or a
+    // quick flick is enough to turn
+    const start = Math.round(-drag.s0 / STEP);
+    const d = -(angle + v * 120 * perPx()) / STEP - start;
+    const n = Math.abs(d) > 0.3 || Math.abs(v) > 0.25 ? Math.max(1, Math.round(Math.abs(d))) * Math.sign(d || -v) : 0;
+    go(start + n, true);
+  };
+  addEventListener("pointerup", release, { signal });
+  addEventListener("pointercancel", release, { signal });
+  host.addEventListener("click", (e) => { if (e.timeStamp < drag.until) { e.stopPropagation(); e.preventDefault(); } }, { capture: true, signal });
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
-  addEventListener("pointermove", (e) => { tilt.tx = e.clientX / size.w - 0.5; tilt.ty = e.clientY / size.h - 0.5; }, { signal });
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    tilt.tx = e.clientX / size.w - 0.5;
+    tilt.ty = e.clientY / size.h - 0.5;
+  }, { signal });
+
+  // phones: parallax from the motion sensor, like a home screen that shifts with the viewing angle. The rest
+  // position follows the phone slowly, so holding it at any angle settles back to the middle.
+  if (!reduced && typeof DeviceOrientationEvent !== "undefined" && matchMedia("(pointer: coarse)").matches) {
+    let rest: { a: number; b: number } | null = null;
+    const onTilt = (e: DeviceOrientationEvent) => {
+      if (e.beta == null || e.gamma == null) return;
+      // turn the sensor axes into screen axes
+      const turn = (screen.orientation?.angle ?? 0) % 360;
+      const [a, b] = turn === 90 ? [e.beta, -e.gamma] : turn === 270 || turn === -90 ? [-e.beta, e.gamma] : turn === 180 ? [-e.gamma, -e.beta] : [e.gamma, e.beta];
+      if (!rest) rest = { a, b };
+      rest.a += (a - rest.a) * 0.008;
+      rest.b += (b - rest.b) * 0.008;
+      const clamp = (v: number) => Math.max(-0.5, Math.min(0.5, v));
+      tilt.tx = clamp((a - rest.a) / 25);
+      tilt.ty = clamp((b - rest.b) / 25);
+    };
+    const listen = () => addEventListener("deviceorientation", onTilt, { signal });
+    const ask = (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission;
+    if (typeof ask === "function") {
+      // iOS asks once, and only from a tap
+      host.addEventListener("pointerup", () => { ask().then((r) => r === "granted" && listen(), () => {}); }, { once: true, signal });
+    } else listen();
+  }
 
   // live state -> faces
   const update = (m: SceneModel) => {
