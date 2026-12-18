@@ -3,7 +3,6 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/home";
 import { EvaShell } from "~/components/evangelion/shell";
 import { EvaConnectors, CONNECTORS_ORDER } from "~/components/evangelion/connectors";
-import { EvaStatusPlate, type EvaStatusTone } from "~/components/evangelion/sync/status-plate";
 import { EvaHexField, type EvaHexFieldTag } from "~/components/evangelion/hex-field";
 import { EvaAlertFlash } from "~/components/evangelion/alert-flash";
 import { Outage } from "~/components/Outage";
@@ -13,7 +12,7 @@ import { summarise } from "~/lib/status";
 import type { BeatStatus, MonitorView, NoticeView, Overall, ServiceView, StatusPayload, SystemPayload } from "~/lib/types";
 import { getConfig } from "~/server/config.server";
 import { loadPage, viewFromCookie } from "~/server/page-data.server";
-import { Clock, useConfigReload, useMounted, usePoll, ViewSwitch } from "~/components/live";
+import { TopBar, useConfigReload, useMounted, usePoll } from "~/components/live";
 import { copyText } from "~/lib/copy";
 import { SystemSection } from "~/components/SystemSection";
 import { Terrain } from "~/components/Terrain";
@@ -30,13 +29,6 @@ export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "
 
 const WORD: Record<BeatStatus, string> = { 0: "DOWN", 1: "NOMINAL", 2: "PENDING", 3: "STANDBY" };
 const TAG: Record<BeatStatus, string> = { 0: "LOST", 1: "UP", 2: "PENDING", 3: "STANDBY" };
-/** header plate per overall state; ALL NOMINAL, ALERT and LINK LOST are unchanged */
-const PLATE = {
-  down: { tone: "alert", label: "ALERT", jp: "非常" },
-  pending: { tone: "warn", label: "PENDING", jp: "保留" },
-  standby: { tone: "neutral", label: "STANDBY", jp: "待機" },
-  nominal: { tone: "ok", label: "NOMINAL", jp: "正常" },
-} satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
 const pct = (v: number | null) => (v == null ? "—" : (v * 100).toFixed(v >= 0.9995 ? 2 : 1));
 const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -127,7 +119,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   // unexpected trouble spreads over the hex field; standby is expected, so it is listed but stays calm
   const troubled = [...down, ...pending];
   const affected = [...troubled, ...standby];
-  const plate = PLATE[sum.overall];
+
 
   useEffect(() => {
     document.title = down.length ? `(${down.length} DOWN) ${title}` : title;
@@ -163,21 +155,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <EvaShell theme="original">
       <div className="page" data-stale={stale ? "" : undefined}>
-        <header className="bar">
-          <div className="bar-title">
-            <span className="bar-jp">状態</span>
-            <h1>{title.split("//").map((p, i) => (i ? <span key={i}><em> // </em>{p.trim()}</span> : p.trim()))}</h1>
-          </div>
-          <div className="bar-meta">
-            <ViewSwitch mode="default" />
-            <Clock nextAt={nextAt} />
-            <EvaStatusPlate
-              tone={stale ? "warn" : plate.tone}
-              label={stale ? "LINK LOST" : plate.label}
-              labelJp={stale ? "断絶" : plate.jp}
-            />
-          </div>
-        </header>
+        <TopBar title={title} nextAt={nextAt} stale={stale} overall={sum.overall} mode="default" />
 
         {configError.error && (
           <Notice

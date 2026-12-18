@@ -5,7 +5,7 @@ import { copyText } from "~/lib/copy";
 import type { SceneHost, SceneModel, SceneService, SceneState } from "~/lib/scene-model";
 
 export const TAG: Record<string, string> = { 1: "UP", 0: "LOST", 2: "PENDING", 3: "STANDBY", missing: "NO MONITOR", none: "" };
-export const tagOf = (x: SceneService) => (x.plannedDown ? "STANDBY·DOWN" : TAG[String(x.s)]);
+export const tagOf = (x: SceneService) => TAG[String(x.s)];
 export const monitored = (s: SceneState) => s !== "none" && s !== "missing";
 export const rate = (b: number | null) => (b == null ? "—" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/s" : (b / 1e3).toFixed(0) + " KB/s");
 export const pctText = (v: number | null) => (v == null ? "—" : Math.round(v * 100) + "%");

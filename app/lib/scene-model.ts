@@ -22,8 +22,6 @@ export interface SceneService {
   up: number | null;
   /** epoch ms the current state began */
   since: number | null;
-  /** on standby and its last check failed: planned downtime */
-  plannedDown: boolean;
 }
 
 export interface SceneHost {
@@ -85,7 +83,6 @@ export function buildSceneModel(page: PageInput, status: StatusPayload, system: 
     hist: m.pings.slice(-48),
     up: m.uptime24 == null ? null : Math.round(m.uptime24 * 10000) / 100,
     since: m.since ? Date.parse(m.since) : null,
-    plannedDown: m.status === 3 && m.lastBeat === 0,
   });
 
   const services: SceneService[] = page.services.map((s) => {
@@ -93,7 +90,7 @@ export function buildSceneModel(page: PageInput, status: StatusPayload, system: 
     if (m) used.add(m.ref);
     const base = { key: s.name, name: s.name, description: s.description, group: s.group, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc };
     if (m) return { ...base, s: m.status, ...fromMonitor(m) };
-    return { ...base, s: s.monitor && s.monitorExplicit ? "missing" : "none", ms: null, hist: [], up: null, since: null, plannedDown: false };
+    return { ...base, s: s.monitor && s.monitorExplicit ? "missing" : "none", ms: null, hist: [], up: null, since: null };
   });
 
   const net = page.internet ? byRef.get(page.internet.monitor) : undefined;

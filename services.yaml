@@ -12,6 +12,7 @@ title: HOME // STATUS            # browser tab; also the hero nameplate unless `
 # site: HOME LAB                 # hero nameplate
 # favicon: favicon.svg           # tab and home-screen icon: a file in config/, or an http(s) URL
 # network: HOME-NET              # label of the map's centre
+# view: default                  # what / opens for a new browser: default, prism or geofront (3D)
 
 # ---- internet latency panel (optional) ----
 internet:

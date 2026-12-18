@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRevalidator } from "react-router";
+import { EvaStatusPlate, type EvaStatusTone } from "~/components/evangelion/sync/status-plate";
+import type { Overall } from "~/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -128,5 +130,31 @@ export function ViewSwitch({ mode }: { mode: ViewMode }) {
         </span>
       )}
     </span>
+  );
+}
+
+/** header plate per overall state; ALL NOMINAL, ALERT and LINK LOST are unchanged */
+export const PLATE = {
+  down: { tone: "alert", label: "ALERT", jp: "非常" },
+  pending: { tone: "warn", label: "PENDING", jp: "保留" },
+  standby: { tone: "neutral", label: "STANDBY", jp: "待機" },
+  nominal: { tone: "ok", label: "NOMINAL", jp: "正常" },
+} satisfies Record<Overall, { tone: EvaStatusTone; label: string; jp: string }>;
+
+/** The dashboard's header, the same in both modes: title, view switch, SYNC countdown, clock and status plate. */
+export function TopBar({ title, nextAt, stale, overall, mode, className }: { title: string; nextAt: number | null; stale: boolean; overall: Overall; mode: ViewMode; className?: string }) {
+  const plate = PLATE[overall];
+  return (
+    <header className={className ? `bar ${className}` : "bar"}>
+      <div className="bar-title">
+        <span className="bar-jp">状態</span>
+        <h1>{title.split("//").map((p, i) => (i ? <span key={i}><em> // </em>{p.trim()}</span> : p.trim()))}</h1>
+      </div>
+      <div className="bar-meta">
+        <ViewSwitch mode={mode} />
+        <Clock nextAt={nextAt} />
+        <EvaStatusPlate tone={stale ? "warn" : plate.tone} label={stale ? "LINK LOST" : plate.label} labelJp={stale ? "断絶" : plate.jp} />
+      </div>
+    </header>
   );
 }

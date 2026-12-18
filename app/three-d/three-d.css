@@ -18,7 +18,7 @@
 .three-loading{position:absolute;inset:0;display:grid;place-items:center;font:400 18px var(--eva-mono);color:var(--eu-muted);letter-spacing:.2em}
 .three-page[data-stale] .three-stage{filter:saturate(.6)}
 @media (max-width:700px){
-  .three-top{padding:10px 12px 8px}.three-top .bar-jp{font-size:24px}.three-top h1{font-size:26px}.three-top .bar-meta{gap:8px;font-size:14px;flex-wrap:wrap}
+  .three-top{padding:10px 12px 8px;gap:8px}.three-top .bar-meta>span:not(.view-switch){display:none}.three-top .bar-jp{font-size:24px}.three-top h1{font-size:26px}.three-top .bar-meta{gap:8px;font-size:14px;flex-wrap:wrap}
   .three-tabs{left:8px;right:8px;transform:none;bottom:58px}
   .three-hint{font-size:13px}
 }

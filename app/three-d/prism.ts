@@ -45,7 +45,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
 
   // face size in world units, from the viewport
   const FW = 2;
-  const vh = size.h - (isPhone ? 230 : 200);
+  const vh = size.h - (isPhone ? 300 : 250);
   const FH = Math.max(0.8, Math.min(FW * (vh / Math.min(size.w - 32, 1100)), isPhone ? 3.6 : 1.35));
   const faces: Face[] = [];
   const updaters: ((m: SceneModel) => void)[] = [];
@@ -148,22 +148,35 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     const pl = plate("SYS-01", "SYSTEM", 560);
     const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
     updaters.push((m) => pl.set(m.hosts.length ? `${m.hosts.filter((h) => h.s === 1).length}/${m.hosts.length} REACHABLE` : "", m.hosts.some((h) => h.s === 0)));
-    const hc = isPhone ? 1 : Math.max(1, Math.min(3, first.hosts.length));
+    const n = first.hosts.length;
+    const hc = isPhone ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(3, n));
     const cw = (FW * 0.96 - 0.05 * (hc - 1)) / hc;
-    let yRow = plItem.y - ph / 2 - 0.1;
+    const natural = (h: { glances: boolean }) => ((h.glances ? cw * 0.6 : cw) * (h.glances ? 170 : 96)) / 300;
+    // shrink the chips when many hosts would run into the internet panel
+    const rowsH: number[] = [];
+    first.hosts.forEach((h, i) => { const r = Math.floor(i / hc); rowsH[r] = Math.max(rowsH[r] ?? 0, natural(h)); });
+    const yTop = plItem.y - ph / 2 - 0.1;
+    // internet strip along the bottom: its label on the left, the bars beside it
+    const lw = FW * (isPhone ? 0.3 : 0.16);
+    const lh = (lw * 118) / 300;
+    const by = -FH / 2 + 0.06;
+    const yFloor = first.internet ? by + Math.max(lh, 0.3) + 0.06 : -FH / 2 + 0.06;
+    const need = rowsH.reduce((a, v) => a + v + 0.06, 0);
+    const k = need > 0 ? Math.min(1, (yTop - yFloor) / need) : 1;
+    let yRow = yTop;
     let rowH: number[] = [];
     first.hosts.forEach((h, i) => {
       const p = live(hostChip(h, 300));
-      const chipW = h.glances ? cw * 0.6 : cw;
-      const chH = (chipW * (h.glances ? 170 : 96)) / 300;
+      const chipW = (h.glances ? cw * 0.6 : cw) * k;
+      const chH = natural(h) * k;
       const r = Math.floor(i / hc), c = i % hc;
-      if (c === 0 && r > 0) { yRow -= Math.max(...rowH) + 0.06; rowH = []; }
+      if (c === 0 && r > 0) { yRow -= Math.max(...rowH) + 0.06 * k; rowH = []; }
       const x0 = -FW * 0.48 + c * (cw + 0.05);
       place(f, p.el, chipW, x0 + chipW / 2, yRow - chH / 2, 0.06);
       rowH.push(chH);
       if (h.glances) {
         // three gauge rings: CPU, MEM, DISK
-        const gR = Math.min(cw * 0.15, chH * 0.42);
+        const gR = Math.min((cw - chipW) * 0.42, chH * 0.42);
         const gx = x0 + chipW + (cw - chipW) / 2, gy = yRow - chH / 2;
         const rings = (["cpu", "mem", "disk"] as const).map((k, j): Ring => {
           const rr = gR * (1 - j * 0.26);
@@ -182,19 +195,17 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       // internet latency as a row of bars
       const group = new THREE.Group();
       const n = 32;
-      const bw = (FW * 0.96) / n;
-      const lastRow = rowH.length ? Math.max(...rowH) : 0;
-      const by = Math.max(-FH / 2 + 0.06, yRow - lastRow - 0.5);
+      const x0 = -FW * 0.48 + lw + 0.05;
+      const bw = (FW * 0.48 - x0) / n;
       for (let i = 0; i < n; i++) {
         const b = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.55, 1, 0.012), new THREE.MeshBasicMaterial({ color: ORANGE }));
-        b.position.set(-FW * 0.48 + bw * (i + 0.5), by, 0.04);
+        b.position.set(x0 + bw * (i + 0.5), by, 0.04);
         b.scale.y = 0.01;
         group.add(b);
       }
       f.root.add(group);
       const lbl = box("stat", 300, 118, `<small>${first.internet.label.replace(/[<>&]/g, "")} <span>回線</span></small><b class="mono"></b><em>INTERNET · LAST ${n} CHECKS</em>`);
-      const lw = FW * (isPhone ? 0.34 : 0.18);
-      place(f, lbl, lw, -FW * 0.48 + lw / 2, by + 0.36 + (lw * 118) / 300 / 2, 0.1);
+      place(f, lbl, lw, -FW * 0.48 + lw / 2, by + lh / 2, 0.1);
       updaters.push((m) => put(lbl, "b", m.internet?.ms != null ? Math.round(m.internet.ms) + " ms" : m.internet?.s === 0 ? "DOWN" : "—"));
       bars = { group, by, warn: first.internet.warnMs };
     }
@@ -331,7 +342,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       bars.group.children.forEach((b, i) => {
         const v = hist[hist.length - bars!.group.children.length + i];
         const mesh = b as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-        mesh.userData.h = v === undefined ? 0.01 : v === null ? 0.5 : Math.max(0.01, Math.min(1, v / (bars!.warn * 1.1)) * 0.5);
+        mesh.userData.h = v === undefined ? 0.01 : v === null ? 0.3 : Math.max(0.01, Math.min(1, v / (bars!.warn * 1.1)) * 0.3);
         mesh.material.color.set(v === null || (v ?? 0) > bars!.warn ? RED : ORANGE);
       });
     }

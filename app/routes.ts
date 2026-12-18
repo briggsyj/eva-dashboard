@@ -2,6 +2,8 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
   index("routes/home.tsx"),
+  route("3d", "routes/three-d.tsx", { id: "three-d" }),
+  route("3d/:scene", "routes/three-d.tsx", { id: "three-d-scene" }),
   route("api/status", "routes/api.status.ts"),
   route("api/system", "routes/api.system.ts"),
   route("healthz", "routes/healthz.ts"),

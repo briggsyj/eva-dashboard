@@ -24,6 +24,7 @@ eva-dashboard is a self-hosted home dashboard with an Evangelion look. It shows 
 | 📡 **Uptime Kuma, read only** | Status comes from a public Kuma status page, read on the server. Kuma itself is never changed. |
 | 🖥️ **Machines** | Any number of machines on a live map, in clusters if you like, with CPU history, RAM, disk and network. |
 | ⛰️ **Service terrain** | A 3D map at the foot of the page with one hill per service, as tall as its response time, so slow and down services stand out. Needs no extra setup. |
+| 🧊 **3D mode** | A DEFAULT / 3D switch in the header. PRISM turns the page's sections on a prism; GEOFRONT draws your machines and services as a live landscape. Built from the same `services.yaml`, no extra setup. |
 | 🛟 **Fails soft** | If Kuma drops out, the page keeps the last good state, dims it and says so. The links keep working. |
 | 🩺 **Setup check** | One command tells you what the dashboard would get wrong: wrong slug, misspelt monitor names, missing disks, unreachable Glances. |
 
@@ -150,6 +151,8 @@ Machines with the same `group` are drawn as one cluster, which suits a Proxmox o
 Open `http://<your-server>:8088/` on any device on your network. It is meant to be left open: status and metrics refresh by themselves.
 
 **Status** follows Kuma and the URL checks. A banner shows the worst state across all monitors: ALERT (a monitor is down), PENDING (Kuma is retrying one), STANDBY (one is in Kuma maintenance, or has sent no heartbeat for 10 minutes, which is how a paused monitor looks), or ALL NOMINAL. Pause a monitor or schedule maintenance in Kuma for expected outages; they show as STANDBY and the page stays calm.
+
+**3D mode**: use the DEFAULT / 3D switch in the header, then PRISM or GEOFRONT. The browser remembers the choice. Each scene has its own address (`/3d/prism`, `/3d/geofront`) for bookmarks or a wall screen, and `view:` in `services.yaml` sets what new browsers open (see the [configuration reference](docs/configuration.md#top-level)). It needs a browser with WebGL; without it the switch is hidden.
 
 **After editing `config/services.yaml`**, just save it. The dashboard picks up the change within seconds and open pages follow at their next refresh. A file with mistakes is not used: the page keeps the last good config and shows a notice listing the problems (see [Live reload](docs/configuration.md#live-reload)).
 
