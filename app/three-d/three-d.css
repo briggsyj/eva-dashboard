@@ -104,3 +104,7 @@
 .lk .tl::after{content:"";flex:none;width:9px;height:9px;background:#5ee39b}
 .lk[data-s="0"] .tl::after{background:#e31c18}.lk[data-s="2"] .tl::after{background:#f08724}.lk:is([data-s="3"],[data-s=missing],[data-s=none]) .tl::after{background:#5b6570}
 .ov-meta{font-size:15px;color:rgba(244,232,220,.7);letter-spacing:.06em}
+.lkpane{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#f08724 transparent;border-top:1px solid rgba(240,135,36,.35);border-bottom:1px solid rgba(240,135,36,.35)}
+.lkp-h{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;padding:8px 4px;font-size:14px;letter-spacing:.12em;color:#f08724;background:rgba(6,4,5,.95)}
+.lkp-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 10px}
+.lkpane .lk{height:64px}.lkpane .lk .tl{padding:6px 10px;gap:9px}.lkpane .lk .ic{width:28px;height:28px}.lkpane .lk .tl b{font-size:25px}

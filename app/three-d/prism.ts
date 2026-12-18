@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
-import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
+import { box, hostChip, link, linkPane, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 
 interface Item {
   it: Surface;
@@ -133,10 +133,16 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     linksTop = ovItem.y - ovH / 2 - 0.07;
   }
   // every service as a compact link, in config order, sized to fit what is left of the face.
-  // Phones keep two columns of large, tall links (thumb-sized); desktops add columns until the grid fits.
-  {
+  // Phones get a scrolling pane; desktops add columns until the grid fits.
+  links: {
     const list = first.groups.flatMap((g) => first.services.filter((x) => x.group === g));
     const W = FW * 0.96, H = linksTop - (-top + 0.04), gap = isPhone ? 0.03 : 0.025;
+    if (isPhone) {
+      // phones: one scrolling pane of thumb-sized links, rather than shrinking them to fit
+      const pw = 420;
+      place(status, live(linkPane(list, pw, Math.round((pw * H) / W))).el, W, 0, linksTop - H / 2, 0.05);
+      break links;
+    }
     const pxW = isPhone ? 205 : 260;
     let cols = isPhone ? 2 : 4;
     const natH = (c: number) => (((W - gap * (c - 1)) / c) * 56) / pxW;
