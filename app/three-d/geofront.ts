@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { groupState, hostTree, type HostNode, type SceneModel, type SceneService } from "~/lib/scene-model";
-import { dust, ease, GREY, MINT, ORANGE, RED, reducedMotion, setup, tweener, WATER, type SceneHandle, type SceneOptions } from "./env";
+import { dust, ease, slug, GREY, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, WATER, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
 import { callout, monitored, nameTag, type Pick, type Piece } from "./ui";
 
@@ -25,7 +25,7 @@ const vnoise = (x: number, y: number) => {
 const fbm = (x: number, y: number) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 5; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
 
 /** building height for a response time: log scale, 10 ms low, 1 s and over tallest */
-const heightOf = (ms: number | null) => 0.8 + 3.4 * Math.min(1, Math.log10(Math.max(ms ?? 10, 5)) / 3);
+const heightOf = (ms: number | null) => 1.4 + 4.2 * Math.min(1, Math.log10(Math.max(ms ?? 10, 5)) / 3);
 const median10 = (xs: (number | null)[]) => {
   const ok = xs.filter((v): v is number => v != null).slice(-10).sort((a, b) => a - b);
   return ok.length ? ok[ok.length >> 1] : null;
@@ -34,12 +34,12 @@ const median10 = (xs: (number | null)[]) => {
 type Node = HostNode & { pos: THREE.Vector2; a: number };
 type BasicMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 interface HostVis { g: THREE.Group; edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>[]; beam: BasicMesh; top: number; base: number; rings?: BasicMesh[]; ripple?: BasicMesh; spin?: THREE.Mesh; heat?: BasicMesh; gauges?: { key: "cpu" | "mem"; r: THREE.Mesh; rad: number; v?: number; target?: number }[] }
-interface Building { key: string; m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; beam: BasicMesh; by: number; h: number }
+interface Building { lead?: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; crown: THREE.Group; cap: THREE.Mesh; capEdges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; beacon: BasicMesh; phase: number; key: string; group: string; lane: number; label: Piece; labelIt?: Surface; m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; beam: BasicMesh; by: number; h: number }
 interface Tag { t: Piece; at: THREE.Vector3; it?: Surface; pick?: Pick; group?: string }
 interface Stream { curve: THREE.CatmullRomCurve3; dots: THREE.Mesh[]; speed: number }
 
 export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneModel> {
-  const { host, overlay, hint, force } = opts;
+  const { host, overlay, hint, force, page, onPage } = opts;
   const env = setup(host, { fov: 45, force, bg: 0x140605, fog: new THREE.FogExp2(0x140605, 0.016) });
   const { renderer, scene, camera, surfaces, size, signal } = env;
   const reduced = reducedMotion();
@@ -301,22 +301,43 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const hub = allNodes.find((n) => n.h.glances) ?? allNodes.find((n) => TOWERS.includes(n.h.kind)) ?? roots[0];
 
   // ---------- districts ----------
+  // Tokyo-3 style towers: octagonal shafts with strip windows, a hazard-striped foot and a glowing crown line
   const bMat = (seed: number) => new THREE.ShaderMaterial({
     fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: new THREE.Color(ORANGE) }, uLit: { value: 1 }, uFlicker: { value: 0 }, uSeed: { value: seed } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: new THREE.Color(ORANGE) }, uLit: { value: 1 }, uFlicker: { value: 0 }, uSeed: { value: seed }, uH: { value: 1 } }]),
     vertexShader: inc(`varying vec3 vP; varying vec3 vN; #include <fog_pars_vertex>
       void main(){ vP=position; vN=normal; vec4 mvPosition=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mvPosition; #include <fog_vertex> }`),
-    fragmentShader: inc(`uniform float uTime,uLit,uFlicker,uSeed; uniform vec3 uCol; varying vec3 vP; varying vec3 vN; #include <fog_pars_fragment>
+    fragmentShader: inc(`uniform float uTime,uLit,uFlicker,uSeed,uH; uniform vec3 uCol; varying vec3 vP; varying vec3 vN; #include <fog_pars_fragment>
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+uSeed)*43758.5453);}
-      void main(){ vec3 c=vec3(0.05,0.03,0.03)*(0.7+0.3*abs(vN.x));
-        if(abs(vN.y)<0.5){ vec2 g=vec2((vP.x+vP.z)*5.0,vP.y*6.0); vec2 id=floor(g); vec2 f=fract(g);
-          float win=step(0.25,f.x)*step(f.x,0.75)*step(0.3,f.y)*step(f.y,0.75);
-          float on=step(0.35,h(id)); float fl=mix(1.0,step(0.5,h(id+floor(uTime*8.0))),uFlicker);
-          c+=uCol*win*on*uLit*fl*1.2; }
+      void main(){
+        float y=(vP.y+0.5)*uH;
+        float shade=0.6+0.4*abs(dot(normalize(vN),normalize(vec3(0.6,0.3,0.7))));
+        vec3 c=vec3(0.055,0.03,0.03)*shade;
+        if(abs(vN.y)>0.5){ c+=uCol*0.12*uLit; }
+        else {
+          float u=(atan(vP.z,vP.x)/6.2832+0.5)*32.0;
+          float row=y*3.4; vec2 id=vec2(floor(u/2.0),floor(row));
+          float strip=step(0.38,fract(row))*step(fract(row),0.78);
+          float mull=step(0.1,fract(u));
+          float on=step(0.28,h(id));
+          float fl=mix(1.0,step(0.5,h(id+floor(uTime*8.0))),uFlicker);
+          c+=uCol*strip*mull*on*uLit*fl*1.15;
+          // hazard stripes round the foot
+          float foot=1.0-step(0.22,y);
+          float st=step(0.5,fract(u*0.25+y*5.0));
+          c=mix(c,mix(vec3(0.02),vec3(0.94,0.53,0.14)*0.85,st)*shade,foot);
+          // glowing line under the crown
+          c+=uCol*smoothstep(uH-0.09,uH-0.02,y)*(1.0-smoothstep(uH-0.02,uH,y))*1.6*max(uLit,0.35);
+        }
         gl_FragColor=vec4(c,1.0);
         #include <fog_fragment>
       }`),
   });
+  const shaftGeo = new THREE.CylinderGeometry(0.5, 0.56, 1, 8, 1);
+  shaftGeo.rotateY(Math.PI / 8);
+  const crownGeo = new THREE.CylinderGeometry(0.3, 0.42, 0.28, 8, 1);
+  crownGeo.rotateY(Math.PI / 8);
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0x1a0c0a, roughness: 0.6, metalness: 0.4 });
   const buildings: Building[] = [];
   districts.forEach((d, gi) => {
     const xs = first.services.filter((x) => x.group === d.g);
@@ -325,19 +346,38 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     xs.forEach((x: SceneService, i) => {
       const r = Math.floor(i / cols), c = i % cols;
       const p = d.p.clone().add(right.clone().multiplyScalar((c - (cols - 1) / 2) * 1.45)).add(out.clone().multiplyScalar((r - (rows - 1) / 2) * 1.45));
-      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const geo = shaftGeo;
       const m = new THREE.Mesh(geo, bMat(i + gi * 10));
       const by = heightAt(p.x, p.y);
       m.position.set(p.x, by, p.y);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.6 }));
       m.add(edges);
+      // crown on top: a stepped cap, an antenna and a status beacon (not scaled with the shaft)
+      const crown = new THREE.Group();
+      const cap = new THREE.Mesh(crownGeo, crownMat);
+      cap.position.y = 0.14;
+      const capEdges = new THREE.LineSegments(new THREE.EdgesGeometry(crownGeo), new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.8 }));
+      capEdges.position.y = 0.14;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.8, 5), new THREE.MeshBasicMaterial({ color: 0x6a3a1a }));
+      mast.position.y = 0.28 + 0.4;
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: MINT }));
+      beacon.position.y = 0.28 + 0.82;
+      crown.add(cap, capEdges, mast, beacon);
+      crown.position.set(p.x, by, p.y);
+      scene.add(crown);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       beam.visible = false;
       scene.add(beam);
       m.userData.pick = { kind: "service", key: x.key } satisfies Pick;
       scene.add(m);
       picks.push(m);
-      buildings.push({ key: x.key, m, edges, beam, by, h: heightOf(median10(x.hist)) });
+      // a small name label per building, shown on hover and while its district is in focus
+      const label = nameTag(x.name, (mm) => {
+        const y = mm.services.find((v) => v.key === x.key);
+        if (!y) return ["none", ""];
+        return [y.s, y.s === 0 ? "LOST" : y.s === 3 ? "STANDBY" : y.ms != null ? Math.round(y.ms) + " ms" : monitored(y.s) ? "" : "—"];
+      }, 280);
+      buildings.push({ key: x.key, group: d.g, lane: i % 3, label, m, edges, beam, by, h: heightOf(median10(x.hist)), crown, cap, capEdges, beacon, phase: Math.random() * 6 });
     });
     if (hub) stream(road(d.p, hub.pos, 12), ORANGE, 4, 0.12);
     const t = nameTag(d.g.toUpperCase(), (m) => {
@@ -345,7 +385,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       const mon = ys.filter((v) => monitored(v.s));
       return [groupState(m, d.g), mon.length ? `${mon.filter((v) => v.s === 1).length}/${mon.length}` : `${ys.length}`];
     }, 240);
-    tags.push({ t, at: new THREE.Vector3(d.p.x, heightAt(d.p.x, d.p.y) + 6, d.p.y), group: d.g });
+    tags.push({ t, at: new THREE.Vector3(d.p.x, heightAt(d.p.x, d.p.y) + 9, d.p.y), group: d.g });
   });
 
   // ---------- tags and the callout (HTML in the scene) ----------
@@ -396,7 +436,12 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   bar.className = "three-ui three-tabs";
   bar.setAttribute("aria-label", "Places");
   overlay.appendChild(bar);
-  const setActive = (n: string) => bar.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.n === n)));
+  let quiet = true;
+  const setActive = (n: string) => {
+    bar.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.n === n)));
+    // places go in the URL so they can be bookmarked; a service's card is a passing look, so it keeps the place
+    if (!quiet && n) onPage?.(n === "OVERVIEW" ? null : slug(n.slice(2)));
+  };
 
   const anchorOf = (p: Pick) => {
     if (p.kind === "host") {
@@ -404,8 +449,10 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       return new THREE.Vector3(v.g.position.x, v.base + v.top, v.g.position.z);
     }
     const b = buildings.find((v) => v.key === p.key)!;
-    return new THREE.Vector3(b.m.position.x, b.by + b.m.scale.y, b.m.position.z);
+    return new THREE.Vector3(b.m.position.x, b.by + b.m.scale.y + 1.1, b.m.position.z);
   };
+  let focusGroup: string | null = null;
+  let hoverKey: string | null = null;
   const closeCallout = () => { coIt.mesh.visible = false; coLead.visible = false; co.show(null); };
   const openCallout = (p: Pick) => {
     co.show(p);
@@ -413,24 +460,35 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     surfaces.repaint();
     const a = anchorOf(p);
     const side = camera.position.clone().sub(a).setY(0).normalize();
-    const pos = a.clone().add(new THREE.Vector3(0, 3.2, 0)).add(side.multiplyScalar(1.5));
+    const pos = a.clone().add(new THREE.Vector3(0, 0.8 + coIt.worldH / 2, 0)).add(side.clone().multiplyScalar(0.6));
     coIt.mesh.position.copy(pos);
     coIt.mesh.visible = true;
     coLead.visible = true;
     coLead.geometry.setFromPoints([a, pos.clone().add(new THREE.Vector3(0, -coIt.worldH / 2, 0))]);
+    // frame the card and what it points at inside the free area between the header and the tab bar
     const vfov = THREE.MathUtils.degToRad(camera.fov);
-    const dist = Math.max(coIt.worldH / 2 / Math.tan(vfov / 2), coIt.worldW / 2 / Math.tan(vfov / 2) / camera.aspect) * (isPhone ? 1.3 : 2.6);
-    const camTo = pos.clone().add(camera.position.clone().sub(pos).setY(0).normalize().multiplyScalar(dist)).add(new THREE.Vector3(0, dist * 0.35, 0));
-    fly(camTo, pos.clone().add(new THREE.Vector3(0, -0.8, 0)));
+    const top = (host.parentElement?.querySelector(".three-top") as HTMLElement | null)?.getBoundingClientRect().bottom ?? 90;
+    const bottom = size.h - ((bar.getBoundingClientRect().top || size.h - 120) - 8);
+    const freeH = Math.max(0.35, (size.h - top - bottom) / size.h);
+    const boxH = coIt.worldH + 1.2, boxW = coIt.worldW + 0.6;
+    const dist = Math.max(boxH / 2 / Math.tan(vfov / 2) / freeH, boxW / 2 / Math.tan(vfov / 2) / camera.aspect / 0.92) * 1.6;
+    const centre = pos.clone().add(new THREE.Vector3(0, -0.6, 0));
+    // the free area's middle sits (top - bottom) / 2 px below the screen's middle: aim that far above the card
+    const worldPerPx = (2 * dist * Math.tan(vfov / 2)) / size.h;
+    const aim = centre.clone().add(new THREE.Vector3(0, ((top - bottom) / 2) * worldPerPx, 0));
+    const camTo = centre.clone().add(side.multiplyScalar(dist * 0.96)).add(new THREE.Vector3(0, dist * 0.28, 0));
+    fly(camTo.add(new THREE.Vector3(0, aim.y - centre.y, 0)), aim);
     setActive(p.kind === "host" ? `h:${p.key}` : "");
   };
-  const goHome = () => { closeCallout(); fly(home.pos, home.target); idleAt = performance.now() + 1500; setActive("OVERVIEW"); };
+  const goHome = () => { focusGroup = null; closeCallout(); fly(home.pos, home.target); idleAt = performance.now() + 1500; setActive("OVERVIEW"); };
   const focusDistrict = (g: string) => {
     closeCallout();
+    focusGroup = g;
     const d = districts.find((v) => v.g === g)!;
     const c = new THREE.Vector3(d.p.x, heightAt(d.p.x, d.p.y) + 1.5, d.p.y);
     const out = new THREE.Vector3(Math.cos(d.a), 0, Math.sin(d.a));
-    fly(c.clone().add(out.multiplyScalar(isPhone ? 13 : 9)).add(new THREE.Vector3(0, isPhone ? 8 : 5, 0)), c);
+    const span = Math.ceil(Math.sqrt(first.services.filter((x) => x.group === g).length)) * 1.45;
+    fly(c.clone().add(out.multiplyScalar((isPhone ? 14 : 10) + span * 1.3)).add(new THREE.Vector3(0, (isPhone ? 8 : 5) + span * 0.5, 0)), c.clone().add(new THREE.Vector3(0, 2.5, 0)));
     setActive(`g:${g}`);
   };
   const places: [string, string, () => void][] = [
@@ -450,6 +508,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     if (b) places.find((p) => p[0] === b.dataset.n)?.[2]();
   };
   setActive("OVERVIEW");
+  quiet = false;
   addEventListener("keydown", (e) => { if (e.key === "Escape") goHome(); }, { signal });
 
   for (const t of tags) {
@@ -457,7 +516,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     t.it.mesh.position.copy(t.at);
     scene.add(t.it.mesh);
     const lead = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([t.at.clone().add(new THREE.Vector3(0, -0.3, 0)), new THREE.Vector3(t.at.x, t.at.y - (t.group ? 3.2 : 0.7), t.at.z)]),
+      new THREE.BufferGeometry().setFromPoints([t.at.clone().add(new THREE.Vector3(0, -0.3, 0)), new THREE.Vector3(t.at.x, t.at.y - (t.group ? 2.2 : 0.7), t.at.z)]),
       new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.6 }),
     );
     scene.add(lead);
@@ -467,9 +526,32 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     t.t.el.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
   }
   co.el.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
+  for (const b of buildings) {
+    b.labelIt = surfaces.add(b.label.el, 2.1, { minScale: 2, transparent: true, interactive: false });
+    b.labelIt.mesh.visible = false;
+    // labels read on top of the buildings around them
+    b.labelIt.mesh.renderOrder = 5;
+    (b.labelIt.mesh.material as THREE.Material).depthTest = false;
+    scene.add(b.labelIt.mesh);
+    // a thin lead from the label down to its tower, so it is clear which name is which building
+    b.lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]), new THREE.LineBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.7 }));
+    b.lead.visible = false;
+    scene.add(b.lead);
+  }
+
+  // hover: name the building or machine under the pointer
+  const hoverNdc = new THREE.Vector2();
+  let hoverDirty = false;
+  renderer.domElement.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = renderer.domElement.getBoundingClientRect();
+    hoverNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    hoverDirty = true;
+  }, { signal });
+  renderer.domElement.addEventListener("pointerleave", () => { hoverKey = null; renderer.domElement.style.cursor = ""; }, { signal });
 
   // taps on the scene
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hoverRay = new THREE.Raycaster();
   let down: [number, number] | null = null;
   renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]), { signal, capture: true });
   addEventListener("pointerup", (e) => {
@@ -494,6 +576,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const update = (m: SceneModel) => {
     model = m;
     tags.forEach((t) => t.t.update(m));
+    buildings.forEach((b) => b.label.update(m));
     co.update(m);
     for (const b of buildings) {
       const y = m.services.find((v) => v.key === b.key);
@@ -506,6 +589,10 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       b.m.material.uniforms.uLit.value = y.s === 0 || !mon ? 0 : y.s === 3 ? 0.35 : 1;
       b.m.material.uniforms.uFlicker.value = y.s === 2 ? 1 : 0;
       b.m.material.visible = mon;
+      b.cap.visible = mon;
+      b.capEdges.material.color.set(y.s === 0 ? RED : !mon ? GREY : ORANGE);
+      b.beacon.material.color.set(stColor(y.s));
+      b.beacon.userData.s = y.s;
       b.edges.material.color.set(y.s === 0 ? RED : !mon ? GREY : ORANGE);
       b.edges.material.opacity = mon ? 0.6 : 0.9;
       b.beam.visible = y.s === 0;
@@ -527,11 +614,18 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     alert = m.services.some((x) => x.s === 0) || m.hosts.some((h) => h.s === 0) ? 1 : 0;
   };
   update(first);
-  if (!reduced) {
-    camera.position.set(home.pos.x * 0.3, 44, home.pos.z * 1.5);
+  // open on the bookmarked place (a group's district or a host), if any; groups win a name clash
+  const startGroup = page ? first.groups.find((g) => slug(g) === page) : undefined;
+  const startHost = page && !startGroup ? first.hosts.find((h) => slug(h.name) === page) : undefined;
+  if (!reduced) camera.position.set(home.pos.x * 0.3, 44, home.pos.z * 1.5);
+  quiet = true;
+  if (startGroup) focusDistrict(startGroup);
+  else if (startHost) openCallout({ kind: "host", key: startHost.name });
+  else if (!reduced) {
     fly(home.pos, home.target);
     idleAt = performance.now() + 1500;
   }
+  quiet = false;
 
   const clock = new THREE.Clock();
   let al = 0;
@@ -551,6 +645,11 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       const sc = b.m.scale.y + (b.h - b.m.scale.y) * 0.05;
       b.m.scale.set(1, sc, 1);
       b.m.position.y = b.by + sc / 2;
+      b.m.material.uniforms.uH.value = sc;
+      b.crown.position.y = b.by + sc;
+      // beacons blink; a down one flashes fast
+      const fast = b.beacon.userData.s === 0;
+      b.beacon.visible = Math.sin(time * (fast ? 9 : 2.2) + b.phase) > (fast ? -0.2 : 0.2);
       if (b.beam.visible) {
         b.beam.position.set(b.m.position.x, b.by + sc + 20, b.m.position.z);
         b.beam.material.opacity = 0.2 + 0.25 * Math.abs(Math.sin(time * 3));
@@ -585,6 +684,32 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       d.position.copy(st.curve.getPoint(d.userData.o));
     }
     motes.rotation.y += dt * 0.01;
+    if (hoverDirty && !busy) {
+      hoverDirty = false;
+      hoverRay.setFromCamera(hoverNdc, camera);
+      const hit = hoverRay.intersectObjects(picks, false)[0];
+      const p = hit?.object.userData.pick as Pick | undefined;
+      hoverKey = p ? `${p.kind}:${p.key}` : null;
+      renderer.domElement.style.cursor = p ? "pointer" : "";
+    }
+    const open = co.cur;
+    for (const b of buildings) {
+      const lit = hoverKey === `service:${b.key}` || focusGroup === b.group;
+      const shown = lit && !(coIt.mesh.visible && open?.kind === "service" && open.key === b.key);
+      b.labelIt!.mesh.visible = shown;
+      b.lead!.visible = shown;
+      if (shown) {
+        b.labelIt!.mesh.position.set(b.m.position.x, b.by + b.m.scale.y + 1.5 + b.lane * 0.6, b.m.position.z);
+        // keep a hover label readable from far away
+        const far = focusGroup === b.group ? 1 : Math.max(1, camera.position.distanceTo(b.labelIt!.mesh.position) / 14);
+        b.labelIt!.mesh.scale.setScalar(far);
+        b.labelIt!.mesh.position.y += (far - 1) * 0.3;
+        b.lead!.position.copy(b.labelIt!.mesh.position);
+        b.lead!.scale.y = 0.4 + b.lane * 0.6 + 0.2;
+        face(b.labelIt!.mesh);
+      }
+      b.edges.material.opacity = hoverKey === `service:${b.key}` ? 1 : b.m.material.visible ? 0.6 : 0.9;
+    }
     tags.forEach((t) => face(t.it!.mesh));
     if (coIt.mesh.visible) face(coIt.mesh);
     surfaces.sync(time, size);

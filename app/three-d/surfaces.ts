@@ -234,7 +234,7 @@ export class Surfaces {
         obj.visible = vis && (it.doubleSided || !back);
         const op = it.u.uOpacity.value * (1 - it.u.uDim.value * 0.55);
         obj.element.style.opacity = op.toFixed(3);
-        obj.element.style.filter = it.u.uShift.value > 0.05 ? `blur(${(it.u.uShift.value * 1.5).toFixed(2)}px)` : "";
+        // no CSS filter here: Safari draws filtered elements inside a 3D scene flattened and out of place
         obj.element.style.pointerEvents = vis && it.interactive && !back ? "auto" : "none";
         if (!it.doubleSided) obj.element.style.backfaceVisibility = "hidden";
       }
