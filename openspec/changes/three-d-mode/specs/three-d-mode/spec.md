@@ -33,16 +33,26 @@ The Prism scene SHALL put the dashboard's sections on the faces of a prism: STAT
 - **WHEN** a service goes down
 - **THEN** a red incident card with a running LOST FOR timer appears on STATUS, and that service's tile, its face's frame and tab turn red
 
-### Requirement: Geofront scene
-The Geofront scene SHALL draw hosts as structures placed by their `via` tree (first entry is the parent; further entries are drawn as extra links) and shaped by `kind`: router, ap, firewall, gateway or modem as a mast; nas or storage as a reservoir; switch as a hub; vpn as a portal; server, vm or nuc as a tower; sbc as a small tower; anything else as a block. Each group SHALL be a district with one building per service whose height follows the median of its last 10 pings. A down service or host SHALL show a red beam; a service with no monitor SHALL be an outline only. Tapping a structure, building or name tag SHALL open a detail card; a tour bar SHALL list the overview, each host and each group.
-
-#### Scenario: Detail card
-- **WHEN** a person taps a building
-- **THEN** a card shows the service's state, current and median response time, 24 h uptime, recent history and an OPEN or COPY action
+### Requirement: Geofront machines
+The Geofront scene SHALL place hosts by their `via` tree (the first entry is the parent; further entries are drawn as extra links) and shape them by `kind`: router, ap, firewall, gateway or modem as a mast; nas or storage as a reservoir; switch as a hub; vpn as a portal; server, vm or nuc as a tower; sbc as a small tower; anything else as a block.
 
 #### Scenario: Unknown kind
 - **WHEN** a host has `kind: printer`
 - **THEN** it is drawn as a block
+
+### Requirement: Geofront districts
+Each group SHALL be a district with one building per service whose height follows the median of its last 10 pings. A down service or host SHALL show a red beam; a service with no monitor SHALL be an outline only.
+
+#### Scenario: Slow service
+- **WHEN** one service answers in 800 ms and another in 20 ms
+- **THEN** the first building is taller
+
+### Requirement: Geofront details
+Tapping a structure, building or name tag SHALL open a detail card, and a tour bar SHALL list the overview, each host and each group.
+
+#### Scenario: Detail card
+- **WHEN** a person taps a building
+- **THEN** a card shows the service's state, current and median response time, 24 h uptime, recent history and an OPEN or COPY action
 
 ### Requirement: Surface fallback
 3D panels SHALL be drawn into the WebGL scene with HTML-in-Canvas when the browser supports it, and otherwise placed with CSS 3D transforms. Both SHALL keep panels clickable and focusable. Without WebGL, `/3d` SHALL show a notice with a link to the Default page.
