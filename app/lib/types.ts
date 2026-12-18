@@ -25,6 +25,8 @@ export interface ServiceView {
   monitor: string | null;
   /** true when the YAML names the monitor itself, so a miss is worth flagging. */
   monitorExplicit: boolean;
+  /** shown only to the logged-in admin (`internal: true`, or its group is in `internal_groups`) */
+  internal: boolean;
 }
 
 /** A machine from `hosts:` as the browser sees it (no Glances URL). */

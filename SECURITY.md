@@ -2,7 +2,7 @@
 
 ## Design
 
-eva-dashboard has **no login, by design**. Anyone who can reach the page can see every service and machine listed in `services.yaml`, and their status and metrics. Run it only on your home network or behind a VPN such as Tailscale, and never expose port 8088 to the internet.
+eva-dashboard has **no login for the page itself, by design**. Anyone who can reach it can see every machine listed in `services.yaml`, their metrics, and every service not marked `internal`. The optional admin login (`ADMIN_PASSWORD`) only hides internal services from visitors to keep the page tidy; it is not a security boundary, and over plain HTTP the password is not encrypted. Run it only on your home network or behind a VPN such as Tailscale, and never expose port 8088 to the internet.
 
 The server only reads: it fetches Uptime Kuma's public status page and Glances' REST API, and changes neither.
 

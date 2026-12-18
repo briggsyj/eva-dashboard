@@ -420,3 +420,24 @@ describe("Starting view setting", () => {
     expect(problems({ view: "map", services: [svc()] })).toMatch(/view must be one of default, 3d, prism or geofront/);
   });
 });
+
+describe("Internal services (dashboard-config: internal)", () => {
+  const three = [svc({ name: "A", group: "Life" }), svc({ name: "B", group: "Infra" }), svc({ name: "C", group: "Infra", internal: true })];
+  it("Single service", () => {
+    const cfg = load({ services: [svc({ name: "A", internal: true }), svc({ name: "B" })] });
+    expect(cfg.services.map((s) => s.internal)).toEqual([true, false]);
+  });
+  it("Group flagged, case-insensitive", () => {
+    const cfg = load({ internal_groups: ["infra"], services: three });
+    expect(cfg.services.map((s) => s.internal)).toEqual([false, true, true]);
+  });
+  it("Unknown internal group warns", () => {
+    const warn = vi.fn();
+    load({ internal_groups: ["Nope"], services: three }, warn);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no service is in group "Nope"'));
+  });
+  it("Bad values are rejected", () => {
+    expect(problems({ services: [svc({ internal: "yes" })] })).toContain("internal must be true or false");
+    expect(problems({ internal_groups: "Infra", services: three })).toContain("internal_groups must be a list");
+  });
+});

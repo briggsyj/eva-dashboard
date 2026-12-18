@@ -142,6 +142,10 @@ To report a data disk, mount it into the Glances container and set `disk:` to th
 
 If Glances runs with a password (`--password`), put the password in `.env` and name that variable in the machine's `glances_password_env:` (see [Glances login](docs/configuration.md#glances-login)). The password never goes in `services.yaml`.
 
+### Internal services
+
+Hide tools the household does not need until you log in: add `internal: true` to a service (or `internal_groups: [Infra]` at the top), set `ADMIN_PASSWORD` in `.env`, and use the padlock in the top bar. Details in [Internal services](docs/configuration.md#internal-services).
+
 ### Host groups and topology
 
 Machines with the same `group` are drawn as one cluster, which suits a Proxmox or Kubernetes cluster. For more structure, `via: switch` links a machine to the device it connects through and draws that device as the hub; `via: [router, vpn]` links it to several, and the first decides its cluster; and `kind` (`router`, `switch`, `server`, `nas` …) labels a machine. The map's centre is labelled by the top-level `network:` (default `HOME-NET`).
@@ -174,7 +178,7 @@ To stay on one release, set `EVA_TAG=1.1.0` (for example) in `.env`.
 
 ## Security
 
-There is no login, by design. Anyone who can reach the page can see every service and machine on it. Keep it on your home network or behind a VPN such as Tailscale, and never expose port 8088 to the internet. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+There is no login for the page itself, by design. Anyone who can reach it can see every machine, and every service you have not marked [internal](docs/configuration.md#internal-services) (shown only after the optional admin login, which tidies the page and is not a security boundary). Keep it on your home network or behind a VPN such as Tailscale, and never expose port 8088 to the internet. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Contributing
 

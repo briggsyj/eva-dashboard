@@ -1,6 +1,9 @@
 # Config for local development against the mock (npm run mock:kuma, then npm run dev:mock). Not for a real server.
 title: HOME // STATUS
 
+# Services in these groups (or with `internal: true`) show only to the admin. Needs ADMIN_PASSWORD (dev:mock sets one: mock).
+internal_groups: [Infra]
+
 # Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
 internet:
   monitor: Cloudflare 1.1.1.1

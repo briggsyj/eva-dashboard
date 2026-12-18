@@ -118,7 +118,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
   if (typeof doc !== "object" || doc === null || !Array.isArray((doc as { services?: unknown }).services)) {
     throw new Error("services.yaml must contain a top-level `services:` list");
   }
-  const root = doc as { title?: unknown; view?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
+  const root = doc as { title?: unknown; view?: unknown; site?: unknown; favicon?: unknown; network?: unknown; internal_groups?: unknown; internet?: unknown; hosts?: unknown; services: unknown[] };
   const services: ServiceView[] = [];
   const checks: CheckTarget[] = [];
   const seen = new Set<string>();
@@ -217,8 +217,21 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
       checks.push({ ref: monitor, name, group: asText(s.group).toUpperCase(), url: target });
     } else if (s.monitor === false) monitor = null;
     else if (asText(s.monitor)) (monitor = asText(s.monitor)), (monitorExplicit = true);
-    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, copy, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit });
+    if (s.internal != null && typeof s.internal !== "boolean") return void errors.push(`${at} (${name}): internal must be true or false`);
+    services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, copy, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit, internal: s.internal === true });
   });
+
+  // internal_groups: every service in these groups is internal (names match case-insensitively)
+  if (root.internal_groups != null && !Array.isArray(root.internal_groups)) errors.push("internal_groups must be a list of group names");
+  else {
+    const present = new Set(services.map((s) => s.group));
+    for (const g of (root.internal_groups as unknown[] | undefined) ?? []) {
+      const name = asText(g).toUpperCase();
+      if (!name) continue;
+      if (!present.has(name)) warn(`[config] internal_groups: no service is in group "${asText(g)}"`);
+      for (const s of services) if (s.group === name) s.internal = true;
+    }
+  }
 
   let internet: InternetConfig | null = null;
   if (root.internet != null) {

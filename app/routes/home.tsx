@@ -22,7 +22,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const picked = viewFromCookie(request.headers.get("cookie"));
   const view = picked ?? getConfig().view;
   if (view !== "default") throw redirect(`/3d/${view}`);
-  return loadPage();
+  return loadPage(request);
 }
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "HOME // STATUS" }];
@@ -44,7 +44,7 @@ function Notice({ n, variant }: { n: NoticeView; variant: "nominal" | "warning" 
   );
 }
 
-type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; state: BeatStatus | "none" | "missing" };
+type Item = { key: string; name: string; description: string; url: string | null; copy?: string | null; iconPath: string | null; iconSrc: string | null; group: string; internal?: boolean; state: BeatStatus | "none" | "missing" };
 
 function Quicklink({ it }: { it: Item }) {
   const [copied, setCopied] = useState<null | "ok" | "fail">(null);
@@ -95,7 +95,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     const m = s.monitor ? byName.get(s.monitor) : undefined;
     if (m) matched.add(m.ref);
     return {
-      key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group,
+      key: s.name, name: s.name, description: s.description, url: s.url, copy: s.copy, iconPath: s.iconPath, iconSrc: s.iconSrc, group: s.group, internal: s.internal,
       state: m ? m.status : s.monitor && s.monitorExplicit ? "missing" : "none",
     } as Item;
   });
@@ -155,7 +155,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <EvaShell theme="original">
       <div className="page" data-stale={stale ? "" : undefined}>
-        <TopBar title={title} nextAt={nextAt} stale={stale} overall={sum.overall} mode="default" />
+        <TopBar title={title} nextAt={nextAt} stale={stale} overall={sum.overall} mode="default" admin={loaderData.admin} />
 
         {configError.error && (
           <Notice
@@ -220,6 +220,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <section className="group" key={g}>
               <div className="group-head">
                 <h2>{g}</h2>
+                {loaderData.admin.loggedIn && list.every((it) => it.internal) && <span className="int-tag">INTERNAL</span>}
                 <span className="group-line" />
               </div>
               <div className="ql-grid">{list.map((it) => <Quicklink key={it.key} it={it} />)}</div>
