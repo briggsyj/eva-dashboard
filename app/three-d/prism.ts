@@ -299,6 +299,22 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   };
   let camZ = fit();
 
+  // depth: panels and buttons float further in front of their face than they are laid out, so they shift
+  // more against it as the view moves. Each is scaled and moved in by the extra distance, so at rest it
+  // covers exactly the spot (and size) it had at its laid-out depth.
+  const DEPTH = 2.6;
+  {
+    const d0 = camZ - R;
+    for (const f of faces) for (const x of f.items) {
+      const z = x.z * DEPTH;
+      const k = (d0 - z) / (d0 - x.z);
+      x.g.position.x = x.x * k;
+      x.g.position.y = x.y * k;
+      x.g.scale.setScalar(k);
+      x.z = z;
+    }
+  }
+
   // tabs
   const bar = document.createElement("nav");
   bar.className = "three-ui three-tabs";
@@ -461,9 +477,9 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     tilt.x += (tilt.tx - tilt.x) * 0.06;
     tilt.y += (tilt.ty - tilt.y) * 0.06;
     const k = reduced ? 0 : 1;
-    prism.rotation.y = angle + tilt.x * 0.1 * k;
-    prism.rotation.x = tilt.y * 0.05 * k;
-    camera.position.set(tilt.x * 0.2 * k, 0.25 - tilt.y * 0.1 * k, camZ);
+    prism.rotation.y = angle + tilt.x * 0.16 * k;
+    prism.rotation.x = tilt.y * 0.09 * k;
+    camera.position.set(tilt.x * 0.55 * k, 0.25 - tilt.y * 0.3 * k, camZ);
     camera.lookAt(0, -0.03, 0);
     floor.material.uniforms.uTime.value = time;
     motes.rotation.y += dt * 0.01;
@@ -478,7 +494,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         x.it.mesh.visible = shown;
         // depth: closed faces lie flat, the open face stands out, tiles arrive in turn
         const e = ease(THREE.MathUtils.clamp(f.open * 1.6 - x.k * 0.045, 0, 1));
-        x.lift += ((x.hover ? 0.07 : 0) - x.lift) * 0.2;
+        x.lift += ((x.hover ? 0.12 : 0) - x.lift) * 0.2;
         x.g.position.z = lerp(-0.1, x.z + (x.down ? 0.1 : 0), e) + x.lift;
         x.g.rotation.x = (1 - e) * 0.5 * k;
         x.it.u.uOpacity.value = 0.35 + 0.65 * e;
