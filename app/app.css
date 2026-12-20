@@ -12,6 +12,23 @@ html, body { margin: 0; background: #060405; }
 
 /* DEFAULT | 3D switch (and PRISM | GEOFRONT in 3D) */
 .view-switch { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.adm { position: relative; display: inline-flex; }
+.adm button, .adm-on button { font: inherit; cursor: pointer; }
+.adm-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; color: var(--eu-muted); border: 1px solid color-mix(in srgb, var(--eu-accent) 35%, transparent); }
+.adm-btn svg, .adm-on svg { width: 16px; height: 16px; fill: currentColor; }
+.adm-btn:hover, .adm-btn[aria-expanded="true"], .adm-btn:focus-visible { color: var(--eu-accent); border-color: var(--eu-accent); background: color-mix(in srgb, var(--eu-accent) 18%, transparent); outline: none; }
+.adm-on { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; margin: 0; border: 1px solid var(--eu-accent); color: var(--eu-accent); font: 700 13px/1 var(--eva-telop); letter-spacing: 0.14em; }
+.adm-on button { padding: 0 0 0 8px; background: none; border: 0; border-left: 1px solid color-mix(in srgb, var(--eu-accent) 40%, transparent); color: var(--eu-muted); letter-spacing: inherit; }
+.adm-on button:hover, .adm-on button:focus-visible { color: var(--eu-ink); outline: none; }
+.adm-pop { position: absolute; right: 0; top: 40px; z-index: 50; width: 280px; box-sizing: border-box; padding: 14px; margin: 0; background: #0b0708; border: 1px solid var(--eu-accent); box-shadow: var(--eu-glow); display: grid; gap: 10px; }
+.adm-pop h3 { margin: 0 0 2px; display: flex; justify-content: space-between; font: 700 13px/1 var(--eva-telop); letter-spacing: 0.2em; color: var(--eu-accent); }
+.adm-pop h3 i { font-style: normal; color: var(--eu-muted); font-family: var(--eva-mincho); }
+.adm-pop label { display: grid; gap: 5px; font: 400 12px/1 var(--eva-mono); letter-spacing: 0.12em; color: var(--eu-muted); }
+.adm-pop label input { height: 32px; box-sizing: border-box; padding: 0 8px; background: transparent; border: 1px solid var(--eu-border-soft); color: var(--eu-ink); font: 400 15px var(--eva-mono); }
+.adm-pop label input:focus { border-color: var(--eu-accent); outline: none; }
+.adm-pop > button { height: 32px; border: 0; background: var(--eu-accent); color: #060405; font: 700 14px/1 var(--eva-telop); letter-spacing: 0.16em; }
+.adm-err { margin: 0; font: 700 12px/1.3 var(--eva-telop); letter-spacing: 0.14em; color: #ff5a4f; }
+.int-tag { font: 700 12px/1 var(--eva-telop); letter-spacing: 0.18em; color: var(--eu-muted); border: 1px solid var(--eu-border-soft); padding: 4px 7px; }
 .seg { display: inline-flex; border: 1px solid color-mix(in srgb, var(--eu-accent) 50%, transparent); }
 .seg a { display: flex; align-items: center; min-height: 28px; padding: 6px 10px; font: 700 14px/1 var(--eva-telop); letter-spacing: 0.12em; color: var(--eu-ink); text-decoration: none; }
 .seg a[aria-current="page"] { background: var(--eu-accent); color: #060405; }
@@ -138,3 +155,7 @@ a.ql:hover, a.ql:focus-visible { border-color: var(--eu-accent); background: var
 button.ql { width: 100%; font: inherit; text-align: left; cursor: copy; }
 button.ql:hover, button.ql:focus-visible { border-color: var(--eu-accent); background: var(--eu-surface-2); outline: none; box-shadow: var(--eu-glow); }
 .ql-tag.ql-copied { color: var(--eu-mint); }
+@media (max-width: 640px) {
+  .adm { position: static; }
+  .adm-pop { position: fixed; left: 12px; right: 12px; top: 72px; width: auto; }
+}

@@ -6,6 +6,8 @@ export default [
   route("3d/:scene", "routes/three-d.tsx", { id: "three-d-scene" }),
   route("api/status", "routes/api.status.ts"),
   route("api/system", "routes/api.system.ts"),
+  route("login", "routes/login.ts"),
+  route("logout", "routes/logout.ts"),
   route("healthz", "routes/healthz.ts"),
   route("icons/:set/:name", "routes/icons.ts"),
   route("favicon.svg", "routes/favicon.ts", { id: "favicon-default" }),

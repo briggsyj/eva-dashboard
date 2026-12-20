@@ -82,3 +82,10 @@ The check SHALL finish with a summary of problems found and exit with status 0 w
 #### Scenario: Several problems
 - **WHEN** Kuma is unreachable and one machine's disk is missing
 - **THEN** both problems are reported and the check exits non-zero
+
+### Requirement: Internal services need a password
+The setup check SHALL warn when services are internal but `ADMIN_PASSWORD` is not set, because then everyone sees them.
+
+#### Scenario: No password
+- **WHEN** a service is internal and `ADMIN_PASSWORD` is empty
+- **THEN** the check prints a WARN saying internal services are visible to everyone

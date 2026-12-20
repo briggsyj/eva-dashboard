@@ -21,6 +21,8 @@ Set these in `.env` next to `docker-compose.yml`. All are optional; compose pass
 | `CHECK_INTERVAL_MS` | `60000` | How often the server runs the URL checks |
 | `CONFIG_WATCH_MS` | `2000` | How often the server looks for changes to `services.yaml` and the favicon file |
 | `SYSTEM_SAMPLE_MS` | `10000` | CPU history sample interval |
+| `ADMIN_PASSWORD` | none | Turns on the admin login for [internal services](#internal-services). Unset: no login, everything is shown |
+| `ADMIN_USER` | `admin` | The admin's user name |
 | `ICON_CACHE_DIR` | OS temp dir + `/eva-dashboard-icons` | Where downloaded `sh-`/`hl-` icons are kept; mount a volume here to keep them when the container is re-created |
 
 ## services.yaml
@@ -37,6 +39,7 @@ Edits apply live, with no restart: see [Live reload](#live-reload). If the file 
 | `favicon` | no | Browser-tab and phone home-screen icon (default: an orange hexagon). Either an image file (`.svg`, `.png`, `.jpg` or `.ico`) next to `services.yaml`, e.g. `favicon: favicon.svg`, mounted into the container (see below), or an `http(s)://` or `data:image/…` URL. An SVG is turned into a PNG for the home screen |
 | `network` | no | Label of the map's centre node (default `HOME-NET`) |
 | `view` | no | What `/` opens for a browser that has not picked a view yet: `default` (the normal page, the default), `prism` or `geofront` (the 3D scenes; `3d` means `prism`). Handy for a wall screen. A browser that picks a view with the header switch keeps its own choice |
+| `internal_groups` | no | Group names whose services are [internal](#internal-services), e.g. `[Infra]` |
 | `hosts` | no | Machines shown on the map, see below |
 | `services` | yes | Quicklinks, see below |
 
@@ -52,6 +55,7 @@ To use an icon file, put it in the `config/` folder next to `services.yaml`; com
 | `group` | yes | Tiles are grouped by this, in the order groups first appear |
 | `url` | yes | `http://` or `https://` |
 | `monitor` | no | The Kuma monitor's name if it differs from `name`, or `false` for a link with no status light. Names must match exactly |
+| `internal` | no | `true` shows the tile only to the logged-in admin, see [Internal services](#internal-services) |
 | `check` | no | Check a URL instead of Kuma: `url` for the tile's own `url`, or an `http(s)://` address. Not with `monitor`. See [URL checks](#url-checks) |
 
 Kuma monitors on the status page that no service refers to appear under **UNLISTED**.
@@ -89,6 +93,29 @@ Use each machine's LAN address for `glances`, including the machine that runs th
 | `mdi-puzzle` | [Material Design Icons](https://pictogrammers.com/library/mdi/) | generic symbols |
 
 `sh-` and `hl-` icons are downloaded by the dashboard from jsDelivr the first time they are needed and cached in `ICON_CACHE_DIR`, so phones and laptops never fetch them from the internet. The machine running the dashboard needs internet access for that first download. An unknown name is logged and shown as a placeholder.
+
+## Internal services
+
+Tools the household has no use for (Proxmox, Grafana, Portainer …) can be hidden unless you log in. Flag one with `internal: true`, or a whole group with `internal_groups:`:
+
+```yaml
+internal_groups: [Infra]
+services:
+  - { name: Pi-hole, icon: pihole, description: Ad blocking, group: Home, url: "http://home.lan:8053", internal: true }
+```
+
+Then put the admin's password in `.env` (the user name is `admin` unless you set `ADMIN_USER`) and restart the container:
+
+```
+ADMIN_PASSWORD=choose-something
+# ADMIN_USER=john
+```
+
+A padlock appears in the top bar. Click it, log in, and the internal tiles show, with an INTERNAL tag on groups that are entirely internal; the bar then reads ADMIN | LOG OUT. The browser stays logged in for 30 days. Changing the password logs every browser out. After 8 wrong tries within a minute, logins wait a minute.
+
+For everyone else the server leaves internal tiles out of the page, `/api/status` and the 3D scenes, along with their status, so the counts and the all-nominal banner cover only what they see. Machines on the map are not hidden. Without `ADMIN_PASSWORD` there is no login and everything is shown; `npm run check` warns about that.
+
+This tidies the page; it is not security. The password travels unencrypted over plain HTTP, so don't reuse one that matters.
 
 ## URL checks
 

@@ -12,10 +12,10 @@ import "~/three-d/three-d.css";
 const SCENES = ["prism", "geofront"] as const;
 type Scene = (typeof SCENES)[number];
 
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const scene = (params.scene ?? "prism") as Scene;
   if (!SCENES.includes(scene)) throw redirect("/3d");
-  return { ...(await loadPage()), scene };
+  return { ...(await loadPage(request)), scene };
 }
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: data?.title ?? "HOME // STATUS" }];
@@ -121,7 +121,7 @@ export default function ThreeD({ loaderData }: Route.ComponentProps) {
       <div className="three-page" ref={rootRef} data-stale={stale ? "" : undefined} data-render={mode ?? undefined}>
         <div className="three-stage" ref={stageRef} />
         {webgl === null || (webgl && !mode && !error) ? <div className="three-loading">LOADING 3D…</div> : null}
-        <TopBar className="three-top" title={title} nextAt={nextAt} stale={stale} overall={model.summary.overall} mode={scene} />
+        <TopBar className="three-top" title={title} nextAt={nextAt} stale={stale} overall={model.summary.overall} mode={scene} admin={loaderData.admin} />
         {(webgl === false || error) && (
           <div className="three-notice eu-alert" data-variant="warning" role="alert">
             <div className="eu-alert-rail" aria-hidden />

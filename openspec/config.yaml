@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Self-hosted home dashboard, reached only over the LAN and Tailscale: no auth, rate limiting or hardening.
+  Self-hosted home dashboard, reached only over the LAN and Tailscale: no hardening. The only login is the optional single admin (ADMIN_USER/ADMIN_PASSWORD from the environment) that reveals `internal` services; it tidies the page and is not security.
   Two jobs: quicklinks to services for non-technical household users (first priority), and status.
   Status comes from Uptime Kuma's public status-page endpoints (never its Socket.io API, never changes to Kuma), or from opt-in URL checks (`check:`) the dashboard's server runs itself; Kuma is optional.
   Machine metrics come from the Glances REST API, v5 or v4 (detected per machine); optional HTTP Basic login with the password from the environment, never in services.yaml. Users run any number of machines with any names (mini PCs, NAS boxes, clusters, VMs); docs, examples and code must not assume a particular host, vendor or count.
