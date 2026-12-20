@@ -86,3 +86,25 @@
 /* CSS 3D: no clip-path. Chromium on macOS (seen in Vivaldi) draws clip-path masks inside a 3D scene out of place,
    as solid orange and dark blocks over the panels. Square corners there; HTML-in-Canvas keeps the cut corners. */
 .three-page[data-render="css3d"] :is(.tl,.plate,.verdict,.ntag,.callout){clip-path:none}
+/* STATUS face: summary first, links next; the overall word is a small chip */
+.ov{padding:18px 24px;border:2px solid #5ee39b;background:rgba(6,4,5,.9);color:#f4e8dc;display:flex;flex-direction:column;gap:8px}
+.ov[data-tone=alert]{border-color:#e31c18;background:rgba(60,6,4,.92)}.ov[data-tone=warn]{border-color:#f08724}.ov[data-tone=stale]{border-color:#f08724;opacity:.85}
+.ov-top{display:flex;justify-content:space-between;align-items:center;font-size:16px}.ov-site{opacity:.75}
+.ov-state{font:700 15px/1 var(--eva-telop);letter-spacing:.12em;padding:5px 9px;border:1px solid currentColor;color:#9aa6b2}
+.ov[data-tone=alert] .ov-state{color:#ff6b5f}.ov[data-tone=warn] .ov-state{color:#f08724}.ov[data-tone=ok] .ov-state{color:#5ee39b}
+.ov-main{display:flex;align-items:center;gap:18px}
+.ov-n{font-size:78px;line-height:1;color:#5ee39b}.ov[data-tone=alert] .ov-n{color:#ff6b5f}.ov[data-tone=warn] .ov-n{color:#f08724}
+.ov-l{font:600 19px/1.15 var(--eva-telop);letter-spacing:.12em;color:rgba(244,232,220,.8)}.ov-jp{font-family:var(--eva-mincho);opacity:.7}
+.ov-counts{display:flex;gap:8px;flex-wrap:wrap}.ov-counts span{font:700 14px/1 var(--eva-telop);letter-spacing:.1em;padding:5px 8px;background:rgba(122,135,148,.18);color:#c9d2da}
+.ov-counts [data-s="0"]{background:#e31c18;color:#fff}.ov-counts [data-s="2"]{background:rgba(240,135,36,.25);color:#f08724}.ov-counts [data-s="1"]{background:rgba(94,227,155,.15);color:#5ee39b}
+.ov-line{margin:0;font-size:16px;color:#ff6b5f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk{min-height:30px}.lk .tl{padding:6px 12px 6px 10px;gap:10px;clip-path:none}.lk .ic{width:26px;height:26px}
+.lk .tl b{flex:1;min-width:0;font:400 24px/1 var(--eva-display);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk .lk-s{font-style:normal;font-size:13px;color:#ff6b5f}.lk[data-s="2"] .lk-s{color:#f08724}
+.lk .tl::after{content:"";flex:none;width:9px;height:9px;background:#5ee39b}
+.lk[data-s="0"] .tl::after{background:#e31c18}.lk[data-s="2"] .tl::after{background:#f08724}.lk:is([data-s="3"],[data-s=missing],[data-s=none]) .tl::after{background:#5b6570}
+.ov-meta{font-size:15px;color:rgba(244,232,220,.7);letter-spacing:.06em}
+.lkpane{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#f08724 transparent;border-top:1px solid rgba(240,135,36,.35);border-bottom:1px solid rgba(240,135,36,.35)}
+.lkp-h{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;padding:8px 4px;font-size:14px;letter-spacing:.12em;color:#f08724;background:rgba(6,4,5,.95)}
+.lkp-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 10px}
+.lkpane .lk{height:64px}.lkpane .lk .tl{padding:6px 10px;gap:9px}.lkpane .lk .ic{width:28px;height:28px}.lkpane .lk .tl b{font-size:25px}
