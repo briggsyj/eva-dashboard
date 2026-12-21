@@ -5,7 +5,6 @@
 // Mode "css3d": everywhere else. The same DOM panels are placed with CSS 3D transforms over the WebGL scene,
 // synced to the same camera.
 import * as THREE from "three";
-import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 
 // The API is not in lib.dom yet.
 type HicCanvas = HTMLCanvasElement & {
@@ -74,7 +73,10 @@ export interface Surface {
   tex?: THREE.DataTexture;
   tw?: number;
   th?: number;
-  obj?: CSS3DObject;
+  /** css3d: the positioned wrapper of the panel, and its last stacking rank */
+  wrap?: HTMLDivElement;
+  rank?: number;
+  z?: number;
   geo?: boolean;
 }
 
@@ -95,8 +97,7 @@ export class Surfaces {
   private camera: THREE.PerspectiveCamera;
   readonly canvas: HicCanvas;
   private gl?: HicGL;
-  private css?: CSS3DRenderer;
-  private cssScene?: THREE.Scene;
+  private layer?: HTMLDivElement;
 
   constructor({ renderer, camera, host, force }: { renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; host: HTMLElement; force?: SurfaceMode | null }) {
     this.renderer = renderer;
@@ -113,10 +114,13 @@ export class Surfaces {
         for (const it of this.items) if (!it.ready || changed.has(it.el)) this.upload(it);
       };
     } else {
-      this.css = new CSS3DRenderer();
-      this.cssScene = new THREE.Scene();
-      Object.assign(this.css.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-      host.appendChild(this.css.domElement);
+      // CSS 3D without a shared 3D rendering context: every panel gets its own full projective matrix3d
+      // (perspective included) in a flat layer, stacked by depth with z-index. With one preserve-3d context
+      // Chrome splits and sorts the panels' planes itself and, with panels at several depths, drew
+      // stray orange slabs (pieces of other panels) over them.
+      this.layer = document.createElement("div");
+      Object.assign(this.layer.style, { position: "absolute", inset: "0", overflow: "hidden", pointerEvents: "none" });
+      host.appendChild(this.layer);
     }
   }
 
@@ -165,11 +169,12 @@ export class Surfaces {
       mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
       u.uReady.value = 1;
       const wrap = document.createElement("div");
+      Object.assign(wrap.style, { position: "absolute", left: "0", top: "0", transformOrigin: "0 0", display: "none" });
       wrap.appendChild(el);
       el.style.position = "relative";
       el.style.pointerEvents = "auto";
-      it.obj = new CSS3DObject(wrap);
-      this.cssScene!.add(it.obj);
+      it.wrap = wrap;
+      this.layer!.appendChild(wrap);
       it.ready = true;
     }
     it.mesh = new THREE.Mesh(geo, mat);
@@ -186,9 +191,8 @@ export class Surfaces {
     it.mesh.geometry.dispose();
     (it.mesh.material as THREE.Material).dispose();
     it.tex?.dispose();
-    if (it.obj) {
-      this.cssScene?.remove(it.obj);
-      it.obj.element.remove();
+    if (it.wrap) {
+      it.wrap.remove();
     } else {
       this.canvas.clearElementGeometry?.(it.el);
       it.el.remove();
@@ -222,26 +226,44 @@ export class Surfaces {
     cam.updateMatrixWorld();
     const W = size.w, H = size.h;
     if (this.mode === "css3d") {
-      const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      // panel px -> world -> clip -> screen px, as one matrix3d per panel
+      const vp = new THREE.Matrix4().set(W / 2, 0, 0, W / 2, 0, -H / 2, 0, H / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+      const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const m = new THREE.Matrix4(), local = new THREE.Matrix4(), c = new THREE.Vector4();
+      const shown: Surface[] = [];
       for (const it of this.items) {
-        const obj = it.obj!;
+        const wrap = it.wrap!;
         it.mesh.updateWorldMatrix(true, false);
-        it.mesh.matrixWorld.decompose(p, q, s);
-        obj.position.copy(p);
-        obj.quaternion.copy(q);
-        const k = it.worldW / it.pxW;
-        obj.scale.set(s.x * k, s.y * k, s.z * k);
         const vis = isVisible(it.mesh) && it.u.uOpacity.value > 0.02;
         const back = facingAway(it.mesh, cam);
-        obj.visible = vis && (it.doubleSided || !back);
+        // centre in clip space: w is the distance in front of the camera
+        c.set(0, 0, 0, 1).applyMatrix4(it.mesh.matrixWorld).applyMatrix4(pv);
+        const on = vis && (it.doubleSided || !back) && c.w > cam.near * 4;
+        if (!on) {
+          if (wrap.style.display !== "none") wrap.style.display = "none";
+          continue;
+        }
+        const k = it.worldW / it.pxW;
+        local.set(k, 0, 0, (-it.pxW / 2) * k, 0, -k, 0, (it.pxH / 2) * k, 0, 0, k, 0, 0, 0, 0, 1);
+        m.multiplyMatrices(vp, pv).multiply(it.mesh.matrixWorld).multiply(local);
+        const e = m.elements;
+        wrap.style.transform = `matrix3d(${e.map((v) => +v.toPrecision(9)).join(",")})`;
+        if (wrap.style.display === "none") wrap.style.display = "";
         const op = it.u.uOpacity.value * (1 - it.u.uDim.value * 0.55);
-        obj.element.style.opacity = op.toFixed(3);
+        wrap.style.opacity = op.toFixed(3);
         // no CSS filter here: Safari draws filtered elements inside a 3D scene flattened and out of place
-        obj.element.style.pointerEvents = vis && it.interactive && !back ? "auto" : "none";
-        if (!it.doubleSided) obj.element.style.backfaceVisibility = "hidden";
+        wrap.style.pointerEvents = it.interactive && !back ? "auto" : "none";
+        it.z = c.w;
+        shown.push(it);
       }
-      this.css!.setSize(W, H);
-      this.css!.render(this.cssScene!, cam);
+      // nearer panels on top
+      shown.sort((a, b) => b.z! - a.z!);
+      shown.forEach((it, i) => {
+        if (it.rank !== i) {
+          it.rank = i;
+          it.wrap!.style.zIndex = String(i + 1);
+        }
+      });
       return;
     }
     // HTML-in-Canvas: element px -> canvas px, so hit-testing matches the drawing
@@ -279,7 +301,7 @@ export class Surfaces {
   dispose() {
     for (const it of [...this.items]) this.remove(it);
     if (this.mode === "hic") this.canvas.onpaint = null;
-    this.css?.domElement.remove();
+    this.layer?.remove();
   }
 }
 
