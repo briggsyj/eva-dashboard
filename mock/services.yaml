@@ -2,7 +2,7 @@
 title: HOME // STATUS
 
 # Services in these groups (or with `internal: true`) show only to the admin. Needs ADMIN_PASSWORD (dev:mock sets one: mock).
-internal_groups: [Infra]
+internal_groups: [Infra, Unlisted]
 
 # Optional: a Kuma ping monitor to 1.1.1.1 (on the same status page) drives the latency panel.
 internet:

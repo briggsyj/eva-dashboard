@@ -74,14 +74,16 @@ export const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])/
 export const visibleServices = (services: ServiceView[], admin: boolean) => (admin || !adminEnabled() ? services : services.filter((s) => !s.internal));
 
 /** Drops the monitors only hidden services use, so counts and lists cover what the viewer can see. */
-export function visibleMonitors(cfg: Pick<DashboardConfig, "services" | "hosts" | "internet">, monitors: MonitorView[], admin: boolean): MonitorView[] {
+export function visibleMonitors(cfg: Pick<DashboardConfig, "services" | "hosts" | "internet"> & { unlistedInternal?: boolean }, monitors: MonitorView[], admin: boolean): MonitorView[] {
   if (admin || !adminEnabled()) return monitors;
   const shown = new Set<string>();
   for (const s of cfg.services) if (!s.internal && s.monitor) shown.add(s.monitor);
   for (const h of cfg.hosts) if (h.monitor) shown.add(h.monitor);
   if (cfg.internet) shown.add(cfg.internet.monitor);
   const hidden = new Set(cfg.services.flatMap((s) => (s.internal && s.monitor && !shown.has(s.monitor) ? [s.monitor] : [])));
-  return monitors.filter((m) => !hidden.has(m.ref));
+  // UNLISTED internal: keep only monitors something on the page uses (the rest would land under UNLISTED)
+  const unlisted = (m: MonitorView) => cfg.unlistedInternal && !shown.has(m.ref) && !hidden.has(m.ref) && !m.ref.startsWith("check:");
+  return monitors.filter((m) => !hidden.has(m.ref) && !unlisted(m));
 }
 
 export const adminState = (request: Request) => ({ enabled: adminEnabled(), loggedIn: adminEnabled() && isAdmin(request) });
