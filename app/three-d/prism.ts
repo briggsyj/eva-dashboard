@@ -6,6 +6,7 @@ import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
 import { box, hostChip, link, linkPane, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
+import { serviceTerrain } from "./terrain3d";
 
 interface Item {
   it: Surface;
@@ -116,20 +117,29 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   // ---- STATUS: the summary and every service's link lead; the overall word is a small chip ----
   const status = newFace("STATUS", "status");
   backdrop(status, "状態", 1100, wmH);
-  const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * (isPhone ? 240 : 210)) / 640;
-  const ovItem = place(status, live(overview(640, isPhone)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
+  const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * 240) / 640;
+  const ovItem = place(status, live(overview(640, true)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
   const ovPiece = updaters.length - 1;
-  const stats = [
-    stat("24H UPTIME", "稼働率", (m) => [m.summary.avgUptime == null ? "—" : m.summary.avgUptime + "%", "AVERAGE"], 420),
-    stat("RESPONSE", "応答", (m) => [m.summary.median == null ? "—" : m.summary.median + " ms", "MEDIAN SERVICE"], 420),
-  ];
+  // service terrain: one hill per monitored service, height = recent response time (as on the Default page)
+  const terrW = isPhone ? FW * 0.9 : FW - ovW - 0.2;
+  const terrD = isPhone ? 0.5 : ovH * 0.95;
+  const terrain = serviceTerrain(isPhone ? terrW * 0.92 : terrW * 0.9, terrD, isPhone ? 0.3 : 0.32);
+  terrain.group.rotation.x = 0.85;
+  status.root.add(terrain.group);
+  updaters.push((m) => terrain.update(m));
+  signal.addEventListener("abort", () => terrain.dispose());
+  const tag = box("ttag mono", 360, 34, `<span>SERVICE TERRAIN <i>地形</i></span><span>HEIGHT = RESPONSE</span>`);
   let linksTop: number;
   if (isPhone) {
-    // phones: uptime and response ride in the summary's counts row, so the links get the room
-    linksTop = ovItem.y - ovH / 2 - 0.06;
+    const ty = ovItem.y - ovH / 2 - 0.06 - 0.06;
+    place(status, tag, FW * 0.6, -FW * 0.48 + FW * 0.3, ty, 0.06, { interactive: false });
+    terrain.group.position.set(0, ty - 0.08 - 0.22, 0.12);
+    linksTop = ty - 0.62;
   } else {
-    const sw = FW - ovW - 0.16, sh = (ovH - 0.04) / 2;
-    stats.forEach((p, i) => place(status, live(p).el, sw, left + ovW + 0.08 + sw / 2, ovItem.y + ovH / 2 - sh / 2 - i * (sh + 0.04), 0.06));
+    const cx = left + ovW + 0.1 + terrW / 2;
+    const tw = Math.min(terrW, FW * 0.36);
+    place(status, tag, tw, cx - terrW / 2 + tw / 2, ovItem.y + ovH / 2 - 0.03, 0.06, { interactive: false });
+    terrain.group.position.set(cx, ovItem.y - 0.1, 0.1);
     linksTop = ovItem.y - ovH / 2 - 0.07;
   }
   // every service as a compact link, in config order, sized to fit what is left of the face.
@@ -503,6 +513,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         if (x.glow) x.glow.material.opacity = x.down ? 0.35 + 0.25 * Math.sin(time * 5) : 0;
       }
     });
+    terrain.tick(time);
     for (const gg of gauges) for (const r of gg.rings) {
       const nv = lerp(r.v ?? 0, r.target ?? 0, 0.05);
       if (Math.abs(nv - (r.v ?? -1)) < 0.002) continue;
