@@ -552,7 +552,20 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     hoverNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     hoverDirty = true;
   }, { signal });
-  renderer.domElement.addEventListener("pointerleave", () => { hoverKey = null; renderer.domElement.style.cursor = ""; }, { signal });
+  renderer.domElement.addEventListener("pointerleave", () => { hoverKey = null; hoverAt = null; renderer.domElement.style.cursor = ""; }, { signal });
+
+  // hover marker: a pulsing ring on the ground and a faint light column around whatever is under the pointer,
+  // so buildings and machines read as clickable
+  const hoverFx = new THREE.Group();
+  const hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  const hoverRing2 = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+  const hoverCol = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  hoverFx.add(hoverRing, hoverRing2, hoverCol);
+  hoverFx.visible = false;
+  scene.add(hoverFx);
+  let hoverAt: { x: number; y: number; z: number; r: number; h: number } | null = null;
+  const hoverBox = new THREE.Box3(), hoverSize = new THREE.Vector3();
+  signal.addEventListener("abort", () => hoverFx.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }));
 
   // taps on the scene
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hoverRay = new THREE.Raycaster();
@@ -693,8 +706,28 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       hoverRay.setFromCamera(hoverNdc, camera);
       const hit = hoverRay.intersectObjects(picks, false)[0];
       const p = hit?.object.userData.pick as Pick | undefined;
-      hoverKey = p ? `${p.kind}:${p.key}` : null;
+      const k = p ? `${p.kind}:${p.key}` : null;
+      if (k !== hoverKey) {
+        hoverKey = k;
+        hoverAt = null;
+        if (hit) {
+          const b = p!.kind === "service" ? buildings.find((x) => x.key === p!.key) : undefined;
+          hoverBox.setFromObject(b ? b.m : hit.object);
+          hoverBox.getSize(hoverSize);
+          hoverAt = { x: (hoverBox.min.x + hoverBox.max.x) / 2, y: hoverBox.min.y + 0.03, z: (hoverBox.min.z + hoverBox.max.z) / 2, r: Math.max(hoverSize.x, hoverSize.z) / 2 + 0.45, h: hoverSize.y + 1.2 };
+        }
+      }
       renderer.domElement.style.cursor = p ? "pointer" : "";
+    }
+    hoverFx.visible = !!hoverAt;
+    if (hoverAt) {
+      const pulse = reduced ? 0 : Math.sin(time * 6);
+      hoverFx.position.set(hoverAt.x, hoverAt.y, hoverAt.z);
+      hoverRing.scale.setScalar(hoverAt.r * (1 + pulse * 0.05));
+      hoverRing2.scale.setScalar(hoverAt.r * (1.25 + ((time * 0.8) % 1) * 0.35));
+      (hoverRing2.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - ((time * 0.8) % 1));
+      hoverRing.rotation.y = hoverRing2.rotation.y = time * 0.6;
+      hoverCol.scale.set(hoverAt.r * 0.92, hoverAt.h, hoverAt.r * 0.92);
     }
     const open = co.cur;
     for (const b of buildings) {
