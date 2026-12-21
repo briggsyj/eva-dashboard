@@ -436,6 +436,14 @@ describe("Internal services (dashboard-config: internal)", () => {
     load({ internal_groups: ["Nope"], services: three }, warn);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no service is in group "Nope"'));
   });
+  it("Unlisted flagged, without a warning", () => {
+    const warn = vi.fn();
+    const cfg = load({ internal_groups: ["Unlisted"], services: three }, warn);
+    expect(cfg.unlistedInternal).toBe(true);
+    expect(cfg.services.map((s) => s.internal)).toEqual(load({ services: three }).services.map((s) => s.internal));
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("no service is in group"));
+    expect(load({ services: three }).unlistedInternal).toBe(false);
+  });
   it("Bad values are rejected", () => {
     expect(problems({ services: [svc({ internal: "yes" })] })).toContain("internal must be true or false");
     expect(problems({ internal_groups: "Infra", services: three })).toContain("internal_groups must be a list");

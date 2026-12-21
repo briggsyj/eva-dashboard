@@ -108,7 +108,7 @@ if (!KUMA_URL) {
 }
 
 // ---- admin login ----
-if (config?.services.some((s) => s.internal) && !process.env.ADMIN_PASSWORD) {
+if ((config?.services.some((s) => s.internal) || config?.unlistedInternal) && !process.env.ADMIN_PASSWORD) {
   head("Admin login");
   warn("some services are internal but ADMIN_PASSWORD is not set, so everyone sees them (set ADMIN_PASSWORD, and optionally ADMIN_USER, in .env)");
 }
@@ -133,7 +133,7 @@ if (config && monitors) {
     fail(`${x.what}: no monitor named "${x.monitor}" on the status page${near ? `; did you mean "${near}"?` : ""}${x.hint}`);
   }
   if (!missing) ok(`all ${want.length} monitor names are on the status page`);
-  for (const m of monitors) if (!referenced.has(m.name)) warn(`"${m.name}" (${m.group}) is not in services.yaml: the dashboard shows it under UNLISTED`);
+  for (const m of monitors) if (!referenced.has(m.name)) warn(`"${m.name}" (${m.group}) is not in services.yaml: the dashboard shows it under UNLISTED${config?.unlistedInternal ? " (admin only)" : ""}`);
 }
 
 // ---- 4. URL checks ----

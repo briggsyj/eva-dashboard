@@ -43,6 +43,8 @@ export interface DashboardConfig {
   checks: CheckTarget[];
   /** group names in order of first appearance in the YAML */
   groups: string[];
+  /** `internal_groups` names Unlisted: the UNLISTED fallback group is shown only to the admin */
+  unlistedInternal: boolean;
   /** view `/` opens for a browser that has not picked one: the Default page or a 3D scene */
   view: StartView;
 }
@@ -221,6 +223,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     services.push({ name, description: asText(s.description), group: asText(s.group).toUpperCase(), url, copy, iconPath: icon.iconPath, iconSrc: icon.iconSrc, monitor, monitorExplicit, internal: s.internal === true });
   });
 
+  let unlistedInternal = false;
   // internal_groups: every service in these groups is internal (names match case-insensitively)
   if (root.internal_groups != null && !Array.isArray(root.internal_groups)) errors.push("internal_groups must be a list of group names");
   else {
@@ -228,7 +231,8 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
     for (const g of (root.internal_groups as unknown[] | undefined) ?? []) {
       const name = asText(g).toUpperCase();
       if (!name) continue;
-      if (!present.has(name)) warn(`[config] internal_groups: no service is in group "${asText(g)}"`);
+      if (name === "UNLISTED") unlistedInternal = true; // the fallback group for Kuma monitors no entry uses
+      else if (!present.has(name)) warn(`[config] internal_groups: no service is in group "${asText(g)}"`);
       for (const s of services) if (s.group === name) s.internal = true;
     }
   }
@@ -260,7 +264,7 @@ export function parseConfig(text: string, warn: (m: string) => void = console.wa
 
   if (errors.length) throw new Error(`services.yaml has ${errors.length} problem${errors.length > 1 ? "s" : ""}:\n  - ${errors.join("\n  - ")}`);
   const title = asText(root.title) || "HOME // STATUS";
-  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, checks, groups: [...new Set(services.map((s) => s.group))], view: view ?? "default" };
+  return { title, site: asText(root.site) || title, favicon, network: asText(root.network) || "HOME-NET", internet, hosts, services, checks, groups: [...new Set(services.map((s) => s.group))], unlistedInternal, view: view ?? "default" };
 }
 
 /** What a `favicon:` value is: a data:image URL, an http(s) URL, a file path, or null when it is none of these. */

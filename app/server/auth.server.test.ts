@@ -63,6 +63,12 @@ describe("Internal services hidden (status-dashboard)", () => {
     expect(visibleServices((cfg as { services: ServiceView[] }).services, false).map((s) => s.name)).toEqual(["Public", "Pub2"]);
     expect(visibleMonitors(cfg, all, false).map((m) => m.ref)).toEqual(["Public", "Both", "NAS", "Other"]);
   });
+  it("Visitor, UNLISTED internal: only monitors the page uses", () => {
+    const withU = { ...(cfg as object), unlistedInternal: true, internet: { monitor: "Net" } } as never;
+    const mons = [...all, mon("Net"), mon("check:https://x")];
+    expect(visibleMonitors(withU, mons, false).map((m) => m.ref)).toEqual(["Public", "Both", "NAS", "Net", "check:https://x"]);
+    expect(visibleMonitors(withU, mons, true)).toHaveLength(mons.length);
+  });
   it("Admin sees all", () => {
     expect(visibleMonitors(cfg, all, true)).toHaveLength(5);
   });

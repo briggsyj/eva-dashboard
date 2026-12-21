@@ -22,6 +22,7 @@ export async function loadPage(request: Request) {
     system: (await getSystem(cfg.hosts)) as SystemPayload,
     systemMs: Number(process.env.POLL_SYSTEM_MS ?? 10_000),
     groups: [...new Set(services.map((s) => s.group))],
+    unlistedInternal: cfg.unlistedInternal,
     status: { ...status, monitors: visibleMonitors(cfg, status.monitors, admin) },
     admin: adminState(request),
     pollMs: Number(process.env.POLL_HEARTBEAT_MS ?? 30_000),

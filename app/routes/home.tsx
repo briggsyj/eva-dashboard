@@ -108,7 +108,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   for (const h of hosts) if (h.monitor) matched.add(h.monitor); // shown on the system map
   const unlisted: Item[] = status.monitors
     .filter((m: MonitorView) => !matched.has(m.ref) && !m.ref.startsWith("check:"))
-    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", state: m.status }));
+    .map((m) => ({ key: `u-${m.id}`, name: m.name, description: m.group, url: null, iconPath: null, iconSrc: null, group: "UNLISTED", internal: loaderData.unlistedInternal, state: m.status }));
   const all = [...items, ...unlisted];
   const allGroups = unlisted.length ? [...groups, "UNLISTED"] : groups;
 

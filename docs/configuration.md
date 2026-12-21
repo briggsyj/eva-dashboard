@@ -111,6 +111,12 @@ ADMIN_PASSWORD=choose-something
 # ADMIN_USER=john
 ```
 
+`internal_groups: [Unlisted]` does the same for the **UNLISTED** group, the Kuma monitors on the status page that no service, machine or internet panel uses:
+
+```yaml
+internal_groups: [Infra, Unlisted]
+```
+
 A padlock appears in the top bar. Click it, log in, and the internal tiles show, with an INTERNAL tag on groups that are entirely internal; the bar then reads ADMIN | LOG OUT. The browser stays logged in for 30 days. Changing the password logs every browser out. After 8 wrong tries within a minute, logins wait a minute.
 
 For everyone else the server leaves internal tiles out of the page, `/api/status` and the 3D scenes, along with their status, so the counts and the all-nominal banner cover only what they see. Machines on the map are not hidden. Without `ADMIN_PASSWORD` there is no login and everything is shown; `npm run check` warns about that.

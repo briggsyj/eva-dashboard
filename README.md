@@ -144,7 +144,7 @@ If Glances runs with a password (`--password`), put the password in `.env` and n
 
 ### Internal services
 
-Hide tools the household does not need until you log in: add `internal: true` to a service (or `internal_groups: [Infra]` at the top), set `ADMIN_PASSWORD` in `.env`, and use the padlock in the top bar. Details in [Internal services](docs/configuration.md#internal-services).
+Hide tools the household does not need until you log in: add `internal: true` to a service (or `internal_groups: [Infra]` at the top; `Unlisted` hides the UNLISTED group), set `ADMIN_PASSWORD` in `.env`, and use the padlock in the top bar. Details in [Internal services](docs/configuration.md#internal-services).
 
 ### Host groups and topology
 
