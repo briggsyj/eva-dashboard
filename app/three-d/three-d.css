@@ -108,3 +108,5 @@
 .lkp-h{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;padding:8px 4px;font-size:14px;letter-spacing:.12em;color:#f08724;background:rgba(6,4,5,.95)}
 .lkp-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 10px}
 .lkpane .lk{height:64px}.lkpane .lk .tl{padding:6px 10px;gap:9px}.lkpane .lk .ic{width:28px;height:28px}.lkpane .lk .tl b{font-size:25px}
+.ttag{height:34px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;letter-spacing:.12em;color:#f08724;border-bottom:1px solid rgba(240,135,36,.5)}
+.ttag i{font-style:normal;font-family:var(--eva-mincho);opacity:.8}.ttag span+span{color:rgba(244,232,220,.55);font-size:12px}
