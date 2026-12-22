@@ -208,9 +208,9 @@ export function incident(key: string, w = 460): Piece {
   };
 }
 
-export function hostChip(h: SceneHost, w = 300): Piece {
+export function hostChip(h: SceneHost, w = 300, hpx?: number): Piece {
   const g = h.glances;
-  const el = box("hchip", w, g ? 170 : 96, `<div class="hc-h"><span class="lamp"></span><b>${esc(h.name)}</b><small class="mono">${esc((h.kind || "host").toUpperCase())}</small></div>${g ? `<div class="hc-g mono"><span>CPU <b class="c"></b></span><span>MEM <b class="m"></b></span><span>DISK <b class="d"></b></span></div><div class="hc-n mono"><span>RX <b class="rx"></b></span><span>TX <b class="tx"></b></span></div>` : `<div class="hc-n mono"><span>REACHABLE <b class="ms"></b></span></div>`}`);
+  const el = box("hchip", w, hpx ?? (g ? 170 : 96), `<div class="hc-h"><span class="lamp"></span><b>${esc(h.name)}</b><small class="mono">${esc((h.kind || "host").toUpperCase())}</small></div>${g ? `<div class="hc-g mono"><span>CPU <b class="c"></b></span><span>MEM <b class="m"></b></span><span>DISK <b class="d"></b></span></div><div class="hc-n mono"><span>RX <b class="rx"></b></span><span>TX <b class="tx"></b></span></div>` : `<div class="hc-n mono"><span>REACHABLE <b class="ms"></b></span></div>`}`);
   return {
     el,
     update(m) {

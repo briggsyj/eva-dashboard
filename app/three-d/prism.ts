@@ -209,16 +209,32 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   // machines and the internet, laid out in the band from yTop down to the face's bottom
   const systemPanel = (f: Face, yTop: number) => {
     const n = first.hosts.length;
+    // internet strip along the bottom: its label on the left, the bars beside it
+    const lw = FW * (isPhone ? 0.3 : 0.16);
+    const lh = (lw * 118) / 300;
+    const by = -FH / 2 + 0.06;
+    if (isPhone) {
+      // phones: a tidy grid of equal tiles (two across), sized to the space; the tiles carry the numbers
+      const floor = first.internet ? by + Math.max(lh, 0.3) + 0.08 : -FH / 2 + 0.06;
+      const cols = n > 1 ? 2 : 1, rows = Math.ceil(n / cols), gap = 0.04;
+      const pxW = 300, pxH = first.hosts.some((h) => h.glances) ? 150 : 96;
+      let tw = (FW * 0.96 - gap * (cols - 1)) / cols;
+      let th = (tw * pxH) / pxW;
+      const fit = (yTop - floor - gap * (rows - 1)) / rows;
+      if (th > fit) { tw *= fit / th; th = fit; }
+      const gw = cols * tw + (cols - 1) * gap;
+      first.hosts.forEach((h, i) => {
+        const r = Math.floor(i / cols), c = i % cols;
+        place(f, live(hostChip(h, pxW, pxH)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
+      });
+    }
+    if (!isPhone) {
     const hc = isPhone ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(3, n));
     const cw = (FW * 0.96 - 0.05 * (hc - 1)) / hc;
     const natural = (h: { glances: boolean }) => ((h.glances ? cw * 0.6 : cw) * (h.glances ? 170 : 96)) / 300;
     // shrink the chips when many hosts would run into the internet panel
     const rowsH: number[] = [];
     first.hosts.forEach((h, i) => { const r = Math.floor(i / hc); rowsH[r] = Math.max(rowsH[r] ?? 0, natural(h)); });
-    // internet strip along the bottom: its label on the left, the bars beside it
-    const lw = FW * (isPhone ? 0.3 : 0.16);
-    const lh = (lw * 118) / 300;
-    const by = -FH / 2 + 0.06;
     const yFloor = first.internet ? by + Math.max(lh, 0.3) + 0.06 : -FH / 2 + 0.06;
     const need = rowsH.reduce((a, v) => a + v + 0.06, 0);
     const k = need > 0 ? Math.min(1, (yTop - yFloor) / need) : 1;
@@ -250,6 +266,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         gauges.push({ h: h.name, rings });
       }
     });
+    }
     if (first.internet) {
       // internet latency as a row of bars
       const group = new THREE.Group();
