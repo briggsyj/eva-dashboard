@@ -130,6 +130,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   signal.addEventListener("abort", () => terrain.dispose());
   const tag = box("ttag mono", 360, 34, `<span>SERVICE TERRAIN <i>地形</i></span><span>HEIGHT = RESPONSE</span>`);
   let linksTop: number;
+  let phoneSystemTop: number | null = null;
   if (isPhone) {
     const ty = ovItem.y - ovH / 2 - 0.06 - 0.06;
     place(status, tag, FW * 0.6, -FW * 0.48 + FW * 0.3, ty, 0.06, { interactive: false });
@@ -148,9 +149,8 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     const list = first.groups.flatMap((g) => first.services.filter((x) => x.group === g));
     const W = FW * 0.96, H = linksTop - (-top + 0.04), gap = isPhone ? 0.03 : 0.025;
     if (isPhone) {
-      // phones: one scrolling pane of thumb-sized links, rather than shrinking them to fit
-      const pw = 420;
-      place(status, live(linkPane(list, pw, Math.round((pw * H) / W))).el, W, 0, linksTop - H / 2, 0.05);
+      // phones: the system panel (machines, internet) goes here instead of links; the group faces have the services
+      phoneSystemTop = linksTop;
       break links;
     }
     const pxW = isPhone ? 205 : 260;
@@ -206,12 +206,8 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   // ---- SYSTEM ----
   const gauges: { h: string; rings: Ring[] }[] = [];
   let bars: { group: THREE.Group; by: number; warn: number } | null = null;
-  if (first.hosts.length || first.internet) {
-    const f = newFace("SYSTEM", "system");
-    backdrop(f, "系統", 1100, wmH);
-    const pl = plate("SYS-01", "SYSTEM", 560);
-    const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
-    updaters.push((m) => pl.set(m.hosts.length ? `${m.hosts.filter((h) => h.s === 1).length}/${m.hosts.length} REACHABLE` : "", m.hosts.some((h) => h.s === 0)));
+  // machines and the internet, laid out in the band from yTop down to the face's bottom
+  const systemPanel = (f: Face, yTop: number) => {
     const n = first.hosts.length;
     const hc = isPhone ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(3, n));
     const cw = (FW * 0.96 - 0.05 * (hc - 1)) / hc;
@@ -219,7 +215,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     // shrink the chips when many hosts would run into the internet panel
     const rowsH: number[] = [];
     first.hosts.forEach((h, i) => { const r = Math.floor(i / hc); rowsH[r] = Math.max(rowsH[r] ?? 0, natural(h)); });
-    const yTop = plItem.y - ph / 2 - 0.1;
     // internet strip along the bottom: its label on the left, the bars beside it
     const lw = FW * (isPhone ? 0.3 : 0.16);
     const lh = (lw * 118) / 300;
@@ -272,6 +267,24 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       place(f, lbl, lw, -FW * 0.48 + lw / 2, by + lh / 2, 0.1);
       updaters.push((m) => put(lbl, "b", m.internet?.ms != null ? Math.round(m.internet.ms) + " ms" : m.internet?.s === 0 ? "DOWN" : "—"));
       bars = { group, by, warn: first.internet.warnMs };
+    }
+  };
+  const reach = (m: SceneModel) => (m.hosts.length ? `${m.hosts.filter((h) => h.s === 1).length}/${m.hosts.length} REACHABLE` : "");
+  if (first.hosts.length || first.internet) {
+    if (phoneSystemTop != null) {
+      // phones: on the STATUS face, under a small header
+      const hd = box("ttag mono", 360, 34, `<span>SYSTEM <i>系統</i></span><span class="sys-n"></span>`);
+      const hw = FW * 0.96, hh = (hw * 34) / 360;
+      place(status, hd, hw, 0, phoneSystemTop - hh / 2, 0.06, { interactive: false });
+      updaters.push((m) => put(hd, ".sys-n", reach(m)));
+      systemPanel(status, phoneSystemTop - hh - 0.06);
+    } else {
+      const f = newFace("SYSTEM", "system");
+      backdrop(f, "系統", 1100, wmH);
+      const pl = plate("SYS-01", "SYSTEM", 560);
+      const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
+      updaters.push((m) => pl.set(reach(m), m.hosts.some((h) => h.s === 0)));
+      systemPanel(f, plItem.y - ph / 2 - 0.1);
     }
   }
 
