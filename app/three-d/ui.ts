@@ -208,9 +208,14 @@ export function incident(key: string, w = 460): Piece {
   };
 }
 
-export function hostChip(h: SceneHost, w = 300): Piece {
+const RING = [["c", 44, "#f08724"], ["m", 32, "#ffb066"], ["d", 20, "#c9a27a"]] as const;
+/** CPU / MEM / DISK as three concentric rings, drawn in the chip itself */
+const ringsSvg = () => `<svg class="hc-r" viewBox="0 0 100 100" aria-hidden="true">${RING.map(([k, r, col]) => `<circle cx="50" cy="50" r="${r}" pathLength="100" class="tr"/><circle cx="50" cy="50" r="${r}" pathLength="100" class="rg r${k}" stroke="${col}" stroke-dasharray="0 100"/>`).join("")}</svg>`;
+
+export function hostChip(h: SceneHost, w = 300, hpx?: number, rings = false): Piece {
   const g = h.glances;
-  const el = box("hchip", w, g ? 170 : 96, `<div class="hc-h"><span class="lamp"></span><b>${esc(h.name)}</b><small class="mono">${esc((h.kind || "host").toUpperCase())}</small></div>${g ? `<div class="hc-g mono"><span>CPU <b class="c"></b></span><span>MEM <b class="m"></b></span><span>DISK <b class="d"></b></span></div><div class="hc-n mono"><span>RX <b class="rx"></b></span><span>TX <b class="tx"></b></span></div>` : `<div class="hc-n mono"><span>REACHABLE <b class="ms"></b></span></div>`}`);
+  const withRings = rings && g;
+  const el = box("hchip" + (withRings ? " hchip-r" : ""), w, hpx ?? (g ? 170 : 96), (withRings ? ringsSvg() : "") + `<div class="hc-h"><span class="lamp"></span><b>${esc(h.name)}</b><small class="mono">${esc((h.kind || "host").toUpperCase())}</small></div>${g ? `<div class="hc-g mono"><span>CPU <b class="c"></b></span><span>MEM <b class="m"></b></span><span>DISK <b class="d"></b></span></div><div class="hc-n mono"><span>RX <b class="rx"></b></span><span>TX <b class="tx"></b></span></div>` : `<div class="hc-n mono"><span>REACHABLE <b class="ms"></b></span></div>`}`);
   return {
     el,
     update(m) {
@@ -218,6 +223,10 @@ export function hostChip(h: SceneHost, w = 300): Piece {
       if (!y) return;
       put(el, ".lamp", y.s, "data-s");
       if (g) {
+        if (withRings) for (const [k] of RING) {
+          const v = k === "c" ? y.cpu : k === "m" ? y.mem : y.disk;
+          put(el, `.r${k}`, `${Math.round(Math.max(0, Math.min(1, v ?? 0)) * 100)} 100`, "stroke-dasharray");
+        }
         put(el, ".c", pctText(y.cpu));
         put(el, ".m", pctText(y.mem));
         put(el, ".d", pctText(y.disk));
