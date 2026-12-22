@@ -6,7 +6,7 @@ import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
 import { box, hostChip, link, linkPane, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
-import { serviceTerrain } from "./terrain3d";
+import { hexField } from "./hexfield";
 
 interface Item {
   it: Surface;
@@ -120,27 +120,21 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * 240) / 640;
   const ovItem = place(status, live(overview(640, true)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
   const ovPiece = updaters.length - 1;
-  // service terrain: one hill per monitored service, height = recent response time (as on the Default page)
-  const terrW = isPhone ? FW * 0.9 : FW - ovW - 0.2;
-  const terrD = isPhone ? 0.5 : ovH * 0.95;
-  const terrain = serviceTerrain(isPhone ? terrW * 0.92 : terrW * 0.9, terrD, isPhone ? 0.3 : 0.32);
-  terrain.group.rotation.x = 0.85;
-  status.root.add(terrain.group);
-  updaters.push((m) => terrain.update(m));
-  signal.addEventListener("abort", () => terrain.dispose());
-  const tag = box("ttag mono", 360, 34, `<span>SERVICE TERRAIN <i>地形</i></span><span>HEIGHT = RESPONSE</span>`);
+  // the Default page's hex field: calm when nominal, trouble spreading over it
   let linksTop: number;
   let phoneSystemTop: number | null = null;
   if (isPhone) {
-    const ty = ovItem.y - ovH / 2 - 0.06 - 0.06;
-    place(status, tag, FW * 0.6, -FW * 0.48 + FW * 0.3, ty, 0.06, { interactive: false });
-    terrain.group.position.set(0, ty - 0.08 - 0.22, 0.12);
-    linksTop = ty - 0.62;
+    const hw = FW * 0.96, hh = hw * 300 / 640;
+    const hx = live(hexField(640, 300));
+    signal.addEventListener("abort", () => hx.dispose());
+    const hy = ovItem.y - ovH / 2 - 0.05 - hh / 2;
+    place(status, hx.el, hw, 0, hy, 0.1, { interactive: false });
+    linksTop = hy - hh / 2 - 0.04;
   } else {
-    const cx = left + ovW + 0.1 + terrW / 2;
-    const tw = Math.min(terrW, FW * 0.36);
-    place(status, tag, tw, cx - terrW / 2 + tw / 2, ovItem.y + ovH / 2 - 0.03, 0.06, { interactive: false });
-    terrain.group.position.set(cx, ovItem.y - 0.1, 0.1);
+    const hw = FW - ovW - 0.14, hh = ovH;
+    const hx = live(hexField(640, Math.round((640 * hh) / hw)));
+    signal.addEventListener("abort", () => hx.dispose());
+    place(status, hx.el, hw, left + ovW + 0.1 + hw / 2, ovItem.y, 0.1, { interactive: false });
     linksTop = ovItem.y - ovH / 2 - 0.07;
   }
   // every service as a compact link, in config order, sized to fit what is left of the face.
@@ -225,7 +219,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       const gw = cols * tw + (cols - 1) * gap;
       first.hosts.forEach((h, i) => {
         const r = Math.floor(i / cols), c = i % cols;
-        place(f, live(hostChip(h, pxW, pxH)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
+        place(f, live(hostChip(h, pxW, pxH, true)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
       });
     }
     if (!isPhone) {
@@ -543,7 +537,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         if (x.glow) x.glow.material.opacity = x.down ? 0.35 + 0.25 * Math.sin(time * 5) : 0;
       }
     });
-    terrain.tick(time);
     for (const gg of gauges) for (const r of gg.rings) {
       const nv = lerp(r.v ?? 0, r.target ?? 0, 0.05);
       if (Math.abs(nv - (r.v ?? -1)) < 0.002) continue;
