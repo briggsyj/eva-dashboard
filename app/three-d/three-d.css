@@ -115,3 +115,11 @@
 .hc-r circle{fill:none;stroke-width:7}.hc-r .tr{stroke:#3a1c0c}.hc-r .rg{stroke-linecap:butt;transition:stroke-dasharray .8s}
 .hchip-r .hc-g{gap:10px}.hchip-r .hc-g b{font-size:28px}
 .hexf{display:flex;background:#040807}.hexf .eu-atf{flex:1;height:100%;box-sizing:border-box}.hexf .eu-atf-stage{aspect-ratio:auto;min-height:0}
+/* phone tiles are half the face wide: name on one line, rings with their figures beside them */
+.hchip-r{padding:12px 14px 10px}
+.hchip-r .hc-h b{font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hchip-r .hc-h small{flex:none}
+.hchip-r .hc-r{left:12px;right:auto;top:48px;width:92px;height:92px;transform:rotate(-90deg)}
+.hchip-r .hc-g{flex-direction:column;gap:2px;margin:8px 0 0 110px;height:92px;justify-content:center}
+.hchip-r .hc-g span{display:flex;justify-content:space-between;align-items:baseline}.hchip-r .hc-g span:nth-child(2){color:#ffb066}.hchip-r .hc-g span:nth-child(3){color:#c9a27a}
+.hchip-r .hc-g b{display:inline;font-size:27px;line-height:1.05}
+.hchip-r .hc-n{margin-top:10px;justify-content:space-between;gap:8px;white-space:nowrap}
