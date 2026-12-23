@@ -69,14 +69,16 @@ const median = (xs: SceneService[]) => {
 export function latencyColumns(group: string, w: number, h: number): Panel {
   return panel(w, h, (m) => {
     const xs = watched(m, group);
-    const max = Math.max(100, ...xs.map((x) => Math.round(x.ms ?? 0)));
+    // full scale follows the typical service, so one slow one does not flatten the rest
+    const top = Math.max(100, ...xs.map((x) => Math.round(x.ms ?? 0)));
+    const max = Math.min(top, Math.max(100, 3 * (median(xs) ?? 0)));
     const columns = xs.map((x) => {
       const ms = Math.round(x.ms ?? 0);
       return { key: x.key, label: short(x), value: ms, tone: ms > 1000 || x.s === 0 ? ("red" as const) : ms > 300 ? ("amber" as const) : undefined };
     });
     return {
       key: JSON.stringify(columns),
-      node: createElement(EvaLevelBars, { columns, max, segments: 14, label: "LATENCY 遅延", thresholdLabel: `FULL ${max} ms`, box: true }),
+      node: createElement(EvaLevelBars, { columns, max, segments: 14, label: "LATENCY 遅延", thresholdLabel: `FULL ${max < top ? "≥ " : ""}${max} ms`, box: true }),
     };
   });
 }

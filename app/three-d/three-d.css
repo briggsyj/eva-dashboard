@@ -126,3 +126,5 @@
 .rp .eu-cb-wrap{overflow:hidden;display:flex;align-items:center;border:1px solid rgba(240,135,36,.4)}.rp .eu-cb-track{--cb-min:0px;width:100%}
 /* a machine without gauges gets a short tile on phones */
 .hchip:not(.hchip-r){overflow:hidden}
+.rp-stats>*{display:flex;flex-direction:column;justify-content:center;padding:6px 14px;background:rgba(6,4,5,.9);border:1px solid rgba(240,135,36,.4)}
+.rp-stats .eu-sync-ro-v b{font-size:52px}
