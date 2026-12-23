@@ -1,11 +1,11 @@
 // 3D mode · PRISM: the dashboard's sections on the faces of a prism. Faces come from the config: STATUS, one per
-// group, SYSTEM. Each face is layered in depth (watermark at the back, tiles in the middle, plates and alerts in
+// group. Each face is layered in depth (watermark at the back, tiles in the middle, plates and alerts in
 // front) and only the face you are on stands out in full depth.
 import * as THREE from "three";
 import { groupState, type SceneModel } from "~/lib/scene-model";
 import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMotion, setup, stColor, tweener, type SceneHandle, type SceneOptions } from "./env";
 import type { Surface } from "./surfaces";
-import { box, hostChip, link, linkPane, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
+import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 import { hexField } from "./hexfield";
 
 interface Item {
@@ -25,14 +25,13 @@ interface Item {
 }
 interface Face {
   key: string;
-  kind: "status" | "group" | "system";
+  kind: "status" | "group";
   group?: string;
   root: THREE.Group;
   items: Item[];
   open: number;
   frame?: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
 }
-type Ring = { k: "cpu" | "mem" | "disk"; arc: THREE.Mesh; rr: number; v?: number; target?: number };
 
 export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneModel> {
   const { host, overlay, hint, force, page, onPage } = opts;
@@ -48,8 +47,21 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const FW = 2;
   const vh = size.h - (isPhone ? 300 : 250);
   const natH = Math.max(0.8, Math.min(FW * (vh / Math.min(size.w - 32, 1100)), isPhone ? 3.6 : 1.35));
-  // phones: never squatter than the STATUS face needs; a short screen sees the whole prism from a little further back
-  const FH = isPhone ? Math.max(natH, FW * 1.64) : natH;
+  const chipH = () => (first.hosts.some((h) => h.glances) ? 184 : 104);
+  // phones: never squatter than the STATUS face needs (summary, hex field at full shape, system panel);
+  // a short screen sees the whole prism from a little further back
+  const hw0 = FW * 0.96;
+  const phoneW = (hw0 - 0.04) / 2, unit = (phoneW * 88) / 300;
+  const columns = [0, 0]; // height used
+  const slots = [...first.hosts].sort((a, b) => Number(b.glances) - Number(a.glances)).map((h) => {
+    const c = columns[1] < columns[0] ? 1 : 0, y = columns[c], th = h.glances ? unit * 2 + 0.04 : unit;
+    columns[c] += th + 0.04;
+    return { h, c, y, th };
+  });
+  const system = first.hosts.length || first.internet
+    ? (hw0 * 34) / 360 + 0.1 + Math.max(...columns) + (first.internet ? (FW * 0.3 * 118) / 300 + 0.05 : 0)
+    : 0;
+  const FH = isPhone ? Math.max(natH, 0.02 + (hw0 * 240) / 640 + 0.05 + (hw0 * 300) / 640 + system + 0.06) : natH;
   const squeeze = FH / natH;
   const faces: Face[] = [];
   const updaters: ((m: SceneModel) => void)[] = [];
@@ -123,39 +135,37 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const ovW = isPhone ? FW * 0.96 : FW * 0.56, ovH = (ovW * 240) / 640;
   const ovItem = place(status, live(overview(640, true)).el, ovW, isPhone ? 0 : left + ovW / 2 + 0.04, top - ovH / 2 - (isPhone ? 0.02 : 0.05), 0.12);
   const ovPiece = updaters.length - 1;
-  const phoneChipH = () => (first.hosts.some((h) => h.glances) ? 184 : 104);
   // the Default page's hex field: calm when nominal, trouble spreading over it
   let linksTop: number;
-  let phoneSystemTop: number | null = null;
+  let systemTop: number | null = null;
   if (isPhone) {
     const hw = FW * 0.96;
+    // the hex field takes whatever height the system panel below does not need
+    const hh = Math.max((hw * 300) / 640, FH - (0.02 + ovH + 0.05 + system + 0.06));
     const hy0 = ovItem.y - ovH / 2 - 0.05;
-    // what the system panel below needs: header, two-across tiles, internet strip
-    const rows = Math.ceil(first.hosts.length / 2), th = (((hw - 0.04) / 2) * phoneChipH()) / 300;
-    const below = 0.04 + (hw * 34) / 360 + 0.06 + rows * (th + 0.04) + (first.internet ? (FW * 0.3 * 118) / 300 + 0.05 : 0) + 0.06;
-    const hh = Math.max(hw * 0.3, Math.min((hw * 300) / 640, hy0 + FH / 2 - below));
-    const hx = live(hexField(640, Math.round((640 * hh) / hw)));
+    const hx = live(hexField(520, Math.round((520 * hh) / hw)));
     signal.addEventListener("abort", () => hx.dispose());
     const hy = hy0 - hh / 2;
     place(status, hx.el, hw, 0, hy, 0.1, { interactive: false });
     linksTop = hy - hh / 2 - 0.04;
   } else {
     const hw = FW - ovW - 0.14, hh = ovH;
-    const hx = live(hexField(640, Math.round((640 * hh) / hw)));
+    const hx = live(hexField(480, Math.round((480 * hh) / hw)));
     signal.addEventListener("abort", () => hx.dispose());
     place(status, hx.el, hw, left + ovW + 0.1 + hw / 2, ovItem.y, 0.1, { interactive: false });
     linksTop = ovItem.y - ovH / 2 - 0.07;
   }
-  // every service as a compact link, in config order, sized to fit what is left of the face.
-  // Phones get a scrolling pane; desktops add columns until the grid fits.
+  // with no machines or internet check: every service as a compact link, in config order, sized to fit what is left of the face.
+  // Columns are added until the grid fits.
   links: {
     const list = first.groups.flatMap((g) => first.services.filter((x) => x.group === g));
     const W = FW * 0.96, H = linksTop - (-top + 0.04), gap = isPhone ? 0.03 : 0.025;
-    if (isPhone) {
-      // phones: the system panel (machines, internet) goes here instead of links; the group faces have the services
-      phoneSystemTop = linksTop;
+    if (first.hosts.length || first.internet) {
+      // the system panel (machines, internet) goes here instead of links; the group faces have the services
+      systemTop = linksTop;
       break links;
     }
+    // nothing to report on: the face keeps the links rather than sit empty
     const pxW = isPhone ? 205 : 260;
     let cols = isPhone ? 2 : 4;
     const natH = (c: number) => (((W - gap * (c - 1)) / c) * 56) / pxW;
@@ -207,7 +217,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   });
 
   // ---- SYSTEM ----
-  const gauges: { h: string; rings: Ring[] }[] = [];
   let bars: { group: THREE.Group; by: number; warn: number; scale: number } | null = null;
   // machines and the internet, laid out in the band from yTop down to the face's bottom
   const systemPanel = (f: Face, yTop: number) => {
@@ -217,58 +226,26 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     const lh = (lw * 118) / 300;
     const by = -FH / 2 + 0.06;
     if (isPhone) {
-      // phones: every tile is half the area's width, so the grid's edges line up with the panels above
+      // phones: two columns, half the width each, filled without holes: a machine without gauges is half as tall
       const floor = first.internet ? by + lh + 0.05 : -FH / 2 + 0.06;
-      const cols = 2, rows = Math.ceil(n / cols), gap = 0.04;
-      const pxW = 300, pxH = phoneChipH();
-      let tw = (FW * 0.96 - gap) / cols;
-      let th = (tw * pxH) / pxW;
-      const fit = (yTop - floor - gap * (rows - 1)) / rows;
-      if (th > fit) { tw *= fit / th; th = fit; }
+      const k = Math.min(1, (yTop - floor) / Math.max(...columns));
+      for (const { h, c, y, th } of slots) {
+        const tw = phoneW * k;
+        place(f, live(hostChip(h, 300, Math.round((300 * th) / phoneW), true)).el, tw, (c ? 1 : -1) * (0.02 + tw / 2), yTop - (y + th / 2) * k, 0.06);
+      }
+    } else {
+      // desktops: equal tiles filling the width, so the grid's edges line up with the panels above
+      const floor = first.internet ? by + lh + 0.05 : -FH / 2 + 0.06;
+      const cols = Math.max(2, Math.min(4, n)), rows = Math.ceil(n / cols), gap = 0.04;
+      const tw = (FW * 0.96 - gap * (cols - 1)) / cols;
+      // the tile takes the height there is and is laid out as wide as its slot, never narrower than on a phone
+      const th = Math.min((yTop - floor - gap * (rows - 1)) / rows, 0.5);
+      const pxW = Math.max(320, Math.round((chipH() * tw) / th)), pxH = Math.round((pxW * th) / tw);
       const gw = cols * tw + (cols - 1) * gap;
       first.hosts.forEach((h, i) => {
         const r = Math.floor(i / cols), c = i % cols;
         place(f, live(hostChip(h, pxW, pxH, true)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
       });
-    }
-    if (!isPhone) {
-    const hc = isPhone ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(3, n));
-    const cw = (FW * 0.96 - 0.05 * (hc - 1)) / hc;
-    const natural = (h: { glances: boolean }) => ((h.glances ? cw * 0.6 : cw) * (h.glances ? 170 : 96)) / 300;
-    // shrink the chips when many hosts would run into the internet panel
-    const rowsH: number[] = [];
-    first.hosts.forEach((h, i) => { const r = Math.floor(i / hc); rowsH[r] = Math.max(rowsH[r] ?? 0, natural(h)); });
-    const yFloor = first.internet ? by + Math.max(lh, 0.3) + 0.06 : -FH / 2 + 0.06;
-    const need = rowsH.reduce((a, v) => a + v + 0.06, 0);
-    const k = need > 0 ? Math.min(1, (yTop - yFloor) / need) : 1;
-    let yRow = yTop;
-    let rowH: number[] = [];
-    first.hosts.forEach((h, i) => {
-      const p = live(hostChip(h, 300));
-      const chipW = (h.glances ? cw * 0.6 : cw) * k;
-      const chH = natural(h) * k;
-      const r = Math.floor(i / hc), c = i % hc;
-      if (c === 0 && r > 0) { yRow -= Math.max(...rowH) + 0.06 * k; rowH = []; }
-      const x0 = -FW * 0.48 + c * (cw + 0.05);
-      place(f, p.el, chipW, x0 + chipW / 2, yRow - chH / 2, 0.06);
-      rowH.push(chH);
-      if (h.glances) {
-        // three gauge rings: CPU, MEM, DISK
-        const gR = Math.min((cw - chipW) * 0.42, chH * 0.42);
-        const gx = x0 + chipW + (cw - chipW) / 2, gy = yRow - chH / 2;
-        const rings = (["cpu", "mem", "disk"] as const).map((k, j): Ring => {
-          const rr = gR * (1 - j * 0.26);
-          const bg = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.006, 6, 64), new THREE.MeshBasicMaterial({ color: 0x3a1c0c }));
-          const arc = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.008, 8, 64, 0.01), new THREE.MeshBasicMaterial({ color: j === 0 ? ORANGE : j === 1 ? 0xffb066 : 0xc9a27a }));
-          bg.position.set(gx, gy, 0.08);
-          arc.position.set(gx, gy, 0.08 + j * 0.01);
-          arc.rotation.z = Math.PI / 2;
-          f.root.add(bg, arc);
-          return { k, arc, rr };
-        });
-        gauges.push({ h: h.name, rings });
-      }
-    });
     }
     if (first.internet) {
       // internet latency as a row of bars
@@ -286,27 +263,19 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       const lbl = box("stat", 300, 118, `<small>${first.internet.label.replace(/[<>&]/g, "")} <span>回線</span></small><b class="mono"></b><em>INTERNET · LAST ${n} CHECKS</em>`);
       place(f, lbl, lw, -FW * 0.48 + lw / 2, by + lh / 2, 0.1);
       updaters.push((m) => put(lbl, "b", m.internet?.ms != null ? Math.round(m.internet.ms) + " ms" : m.internet?.s === 0 ? "DOWN" : "—"));
-      // phones: the bars stay as low as their label, leaving the height to the tiles
-      bars = { group, by, warn: first.internet.warnMs, scale: isPhone ? lh / 0.3 : 1 };
+      // the bars stay as low as their label, leaving the height to the tiles
+      bars = { group, by, warn: first.internet.warnMs, scale: lh / 0.3 };
     }
   };
   const reach = (m: SceneModel) => (m.hosts.length ? `${m.hosts.filter((h) => h.s === 1).length}/${m.hosts.length} REACHABLE` : "");
-  if (first.hosts.length || first.internet) {
-    if (phoneSystemTop != null) {
-      // phones: on the STATUS face, under a small header
-      const hd = box("ttag mono", 360, 34, `<span>SYSTEM <i>系統</i></span><span class="sys-n"></span>`);
-      const hw = FW * 0.96, hh = (hw * 34) / 360;
-      place(status, hd, hw, 0, phoneSystemTop - hh / 2, 0.06, { interactive: false });
-      updaters.push((m) => put(hd, ".sys-n", reach(m)));
-      systemPanel(status, phoneSystemTop - hh - 0.06);
-    } else {
-      const f = newFace("SYSTEM", "system");
-      backdrop(f, "系統", 1100, wmH);
-      const pl = plate("SYS-01", "SYSTEM", 560);
-      const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
-      updaters.push((m) => pl.set(reach(m), m.hosts.some((h) => h.s === 0)));
-      systemPanel(f, plItem.y - ph / 2 - 0.1);
-    }
+  if (systemTop != null) {
+    // on the STATUS face, under a small header
+    const hd = box("ttag mono", 360, 34, `<span>SYSTEM <i>系統</i></span><span class="sys-n"></span>`);
+    const hw = FW * 0.96, hh = ((isPhone ? hw : hw * 0.4) * 34) / 360;
+    if (isPhone) place(status, hd, hw, 0, systemTop - hh / 2, 0.06, { interactive: false });
+    else place(status, hd, hw * 0.4, -hw * 0.3, systemTop - hh / 2, 0.06, { interactive: false });
+    updaters.push((m) => put(hd, ".sys-n", reach(m)));
+    systemPanel(status, systemTop - hh - (isPhone ? 0.06 : 0.03));
   }
 
   // ---- assemble the prism ----
@@ -489,14 +458,10 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       it.slab!.visible = monitored(x.s);
     }
     faces.forEach((f, i) => {
-      const st = f.kind === "group" ? groupState(m, f.group!) : f.kind === "status" ? (m.services.some((x) => x.s === 0) ? 0 : 1) : m.hosts.some((h) => h.s === 0) ? 0 : 1;
+      const st = f.kind === "group" ? groupState(m, f.group!) : m.services.some((x) => x.s === 0) || m.hosts.some((h) => h.s === 0) ? 0 : 1;
       f.frame!.material.color.set(st === 0 ? RED : ORANGE);
       tabs[i].querySelector<HTMLElement>(".lamp")!.dataset.s = String(st);
     });
-    for (const gg of gauges) {
-      const h = m.hosts.find((v) => v.name === gg.h);
-      for (const r of gg.rings) r.target = h?.[r.k] ?? 0;
-    }
     if (bars && m.internet) {
       const hist = m.internet.hist;
       bars.group.children.forEach((b, i) => {
@@ -547,13 +512,6 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
         if (x.glow) x.glow.material.opacity = x.down ? 0.35 + 0.25 * Math.sin(time * 5) : 0;
       }
     });
-    for (const gg of gauges) for (const r of gg.rings) {
-      const nv = lerp(r.v ?? 0, r.target ?? 0, 0.05);
-      if (Math.abs(nv - (r.v ?? -1)) < 0.002) continue;
-      r.v = nv;
-      r.arc.geometry.dispose();
-      r.arc.geometry = new THREE.TorusGeometry(r.rr, 0.008, 8, 64, Math.max(0.01, nv * Math.PI * 2));
-    }
     if (bars) for (const b of bars.group.children) {
       const h = lerp(b.scale.y, (b.userData.h || 0.01) * bars.scale, 0.1);
       b.scale.y = h;

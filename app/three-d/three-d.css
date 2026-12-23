@@ -104,10 +104,6 @@
 .lk .tl::after{content:"";flex:none;width:9px;height:9px;background:#5ee39b}
 .lk[data-s="0"] .tl::after{background:#e31c18}.lk[data-s="2"] .tl::after{background:#f08724}.lk:is([data-s="3"],[data-s=missing],[data-s=none]) .tl::after{background:#5b6570}
 .ov-meta{font-size:15px;color:rgba(244,232,220,.7);letter-spacing:.06em}
-.lkpane{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#f08724 transparent;border-top:1px solid rgba(240,135,36,.35);border-bottom:1px solid rgba(240,135,36,.35)}
-.lkp-h{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;padding:8px 4px;font-size:14px;letter-spacing:.12em;color:#f08724;background:rgba(6,4,5,.95)}
-.lkp-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 10px}
-.lkpane .lk{height:64px}.lkpane .lk .tl{padding:6px 10px;gap:9px}.lkpane .lk .ic{width:28px;height:28px}.lkpane .lk .tl b{font-size:25px}
 .ttag{height:34px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;letter-spacing:.12em;color:#f08724;border-bottom:1px solid rgba(240,135,36,.5)}
 .ttag i{font-style:normal;font-family:var(--eva-mincho);opacity:.8}.ttag span+span{color:rgba(244,232,220,.55);font-size:12px}
 .hchip-r{padding-right:118px}
@@ -117,9 +113,12 @@
 .hexf{display:flex;background:#040807}.hexf .eu-atf{flex:1;height:100%;box-sizing:border-box}.hexf .eu-atf-stage{aspect-ratio:auto;min-height:0}
 /* phone tiles are half the face wide: name on one line, rings with their figures beside them */
 .hchip-r{padding:12px 14px 10px}
-.hchip-r .hc-h b{font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hchip-r .hc-h small{flex:none}
+.hchip .hc-h b{font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hchip .hc-h small,.hchip .hc-h .lamp{flex:none}
 .hchip-r .hc-r{left:12px;right:auto;top:48px;width:92px;height:92px;transform:rotate(-90deg)}
 .hchip-r .hc-g{flex-direction:column;gap:2px;margin:8px 0 0 110px;height:92px;justify-content:center}
 .hchip-r .hc-g span{display:flex;justify-content:space-between;align-items:baseline}.hchip-r .hc-g span:nth-child(2){color:#ffb066}.hchip-r .hc-g span:nth-child(3){color:#c9a27a}
 .hchip-r .hc-g b{display:inline;font-size:27px;line-height:1.05}
 .hchip-r .hc-n{margin-top:10px;justify-content:space-between;gap:8px;white-space:nowrap}
+.hchip-r .hc-g{max-width:250px}
+/* a machine without gauges gets a short tile on phones */
+.hchip:not(.hchip-r){overflow:hidden}

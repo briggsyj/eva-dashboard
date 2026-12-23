@@ -108,19 +108,6 @@ export function link(x: SceneService, w = 260, h = 56): Piece {
   };
 }
 
-/** phones: every service link in one pane that scrolls on its own (vertical swipes scroll, sideways ones turn) */
-export function linkPane(list: SceneService[], w: number, h: number): Piece {
-  const el = box("lkpane", w, h, `<div class="lkp-h mono"><span>LINKS 連絡</span><span>${list.length}</span></div><div class="lkp-g"></div>`);
-  const grid = el.querySelector(".lkp-g")!;
-  const pieces = list.map((x) => {
-    const p = link(x);
-    p.el.style.width = p.el.style.height = "";
-    grid.appendChild(p.el);
-    return p;
-  });
-  return { el, update: (m) => pieces.forEach((p) => p.update(m)) };
-}
-
 /** STATUS summary: how many services answer, counts by state, and what is down for how long */
 export function overview(w = 640, meta = false): Piece {
   const el = box("ov", w, meta ? 240 : 210, `<div class="ov-top"><span class="ov-site mono"></span><span class="ov-state"></span></div><div class="ov-main"><b class="ov-n mono"></b><span class="ov-l">SERVICES ONLINE<br><span class="ov-jp">稼働中</span></span></div><div class="ov-counts"></div>${meta ? '<span class="ov-meta mono"></span>' : ""}<p class="ov-line mono"></p>`);
