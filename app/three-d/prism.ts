@@ -7,6 +7,7 @@ import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMoti
 import type { Surface } from "./surfaces";
 import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 import { hexField } from "./hexfield";
+import { connectorWall, MIXES, type Panel } from "./panels";
 
 interface Item {
   it: Surface;
@@ -181,27 +182,40 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   }
 
   // ---- one face per group ----
-  const cols = isPhone ? 2 : 3;
-  const tpx = isPhone ? 230 : 300;
-  const pw = isPhone ? FW * 0.8 : FW * 0.5;
-  const ph = (pw * 92) / 560;
+  const cols = isPhone ? 2 : 4; // four across leaves room for the panels under them
+  const tpx = isPhone ? 230 : 280;
+  const pw = isPhone ? FW * 0.8 : FW * 0.96; // desktops: the header runs the width of the face
+  const plW = isPhone ? 560 : 1100, ph = (pw * 92) / plW;
+  let mixes = 0; // pages with panels so far
   first.groups.forEach((g, gi) => {
     const f = newFace(g.toUpperCase(), "group", g);
     backdrop(f, g.toUpperCase(), 1100, wmH);
-    const pl = plate(`SEC-${String(gi + 1).padStart(2, "0")}`, g.toUpperCase(), 560);
-    const plItem = place(f, pl.el, pw, left + pw / 2 - 0.02, top - ph / 2 + 0.03, 0.16, { interactive: false });
+    const pl = plate(`SEC-${String(gi + 1).padStart(2, "0")}`, g.toUpperCase(), plW);
+    const plItem = place(f, pl.el, pw, isPhone ? left + pw / 2 - 0.02 : 0, top - ph / 2 + 0.03, 0.16, { interactive: false });
     updaters.push((m) => {
       const xs = m.services.filter((x) => x.group === g);
       const mon = xs.filter((x) => monitored(x.s));
       pl.set(mon.length ? `${mon.filter((x) => x.s === 1).length}/${mon.length} UP` : `${xs.length}`, groupState(m, g) === 0);
     });
     const gap = 0.04;
-    const tw = (FW * 0.96 - gap * (cols - 1)) / cols;
-    const th = (tw * 84) / tpx;
-    first.services.filter((x) => x.group === g).forEach((x, i) => {
-      const t = live(tile(x, tpx));
-      const r = Math.floor(i / cols), c = i % cols;
-      const el = place(f, t.el, tw, -FW * 0.48 + tw / 2 + c * (tw + gap), plItem.y - ph / 2 - 0.08 - th / 2 - r * (th + gap), 0.05);
+    const cw = (FW * 0.96 - gap * (cols - 1)) / cols;
+    const th = (cw * 84) / tpx;
+    const mine = first.services.filter((x) => x.group === g);
+    // desktops: rows are balanced and each fills the width (7 services sit as 4 + 3, 3 as one row of 3)
+    const rows = Math.ceil(mine.length / cols);
+    const slots = mine.map((_, i) => {
+      if (isPhone) return { r: Math.floor(i / cols), c: i % cols, tw: cw };
+      const base = Math.floor(mine.length / rows), extra = mine.length % rows;
+      let r = 0, c = i;
+      while (c >= base + (r < extra ? 1 : 0)) c -= base + (r++ < extra ? 1 : 0);
+      const k = base + (r < extra ? 1 : 0);
+      // a lone service keeps to half the face rather than stretching across it
+      return { r, c, tw: (FW * 0.96 - gap * (Math.max(2, k) - 1)) / Math.max(2, k) };
+    });
+    mine.forEach((x, i) => {
+      const { r, c, tw } = slots[i];
+      const t = live(tile(x, Math.round((84 * tw) / th)));
+      const el = place(f, t.el, tw, -FW * 0.48 + tw / 2 + c * (tw + gap), plItem.y - ph / 2 - 0.06 - th / 2 - r * (th + gap), 0.05);
       // slab and status lamp: real geometry beside the HTML
       const slab = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 0.03), new THREE.MeshStandardMaterial({ color: 0x120809, roughness: 0.7 }));
       slab.position.z = -0.018;
@@ -214,6 +228,23 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       t.el.addEventListener("pointerenter", () => (el.hover = 1), { signal });
       t.el.addEventListener("pointerleave", () => (el.hover = 0), { signal });
     });
+    // desktops: what these services have been doing, filling the face under their tiles
+    if (isPhone || !mine.some((x) => monitored(x.s))) return;
+    const yTop = plItem.y - ph / 2 - 0.06 - rows * (th + gap) - 0.01;
+    const h = yTop - (-FH / 2 + 0.1);
+    if (h < 0.3) return;
+    const add = (make: (g: string, w: number, h: number) => Panel, w: number, x: number) => {
+      const pxW = Math.round(w * 560);
+      const p = live(make(g, pxW, Math.round((pxW * h) / w)));
+      signal.addEventListener("abort", () => p.dispose());
+      place(f, p.el, w, x + w / 2, yTop - h / 2, 0.08);
+    };
+    const W = FW * 0.96;
+    const [wide, narrow] = MIXES[mixes++ % MIXES.length];
+    // the connector wall has its own shape: give it the width that matches the height, so it is not letterboxed
+    const nw = narrow === connectorWall ? Math.max(W * 0.34, Math.min(W * 0.56, h * 1.92)) : (W - gap) * 0.36;
+    add(wide, W - gap - nw, -W / 2);
+    add(narrow, nw, W / 2 - nw);
   });
 
   // ---- SYSTEM ----

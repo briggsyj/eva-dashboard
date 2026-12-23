@@ -120,5 +120,11 @@
 .hchip-r .hc-g b{display:inline;font-size:27px;line-height:1.05}
 .hchip-r .hc-n{margin-top:10px;justify-content:space-between;gap:8px;white-space:nowrap}
 .hchip-r .hc-g{max-width:250px}
+.rp{display:flex;overflow:hidden}.rp>*{flex:1;min-width:0;box-sizing:border-box;margin:0}
+.rp .eu-mtr-lb{display:flex;flex-direction:column}.rp .eu-mtr-lb-plot{flex:1;height:auto;min-height:0}
+.rp-stats{display:flex;flex-direction:column;gap:8px}.rp-stats>*{flex:1;min-height:0}
+.rp .eu-cb-wrap{overflow:hidden;display:flex;align-items:center;border:1px solid rgba(240,135,36,.4)}.rp .eu-cb-track{--cb-min:0px;width:100%}
 /* a machine without gauges gets a short tile on phones */
 .hchip:not(.hchip-r){overflow:hidden}
+.rp-stats>*{display:flex;flex-direction:column;justify-content:center;padding:6px 14px;background:rgba(6,4,5,.9);border:1px solid rgba(240,135,36,.4)}
+.rp-stats .eu-sync-ro-v b{font-size:52px}

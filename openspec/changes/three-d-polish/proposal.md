@@ -25,6 +25,7 @@ John's first look at the 3D mode (18 Dec):
 ### Modified Capabilities
 
 - `three-d-mode`: page URLs, Geofront labels and card framing.
+- Desktop Prism group faces show that group's response history and 24 h uptime under the tiles; phones leave them out.
 
 ## Impact
 
