@@ -265,8 +265,10 @@ export function EvaHexField({
 
     const draw = (now: number) => {
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(200, Math.floor(rect.width));
-      const h = Math.max(180, Math.floor(rect.height));
+      // the layout size: the bitmap must match the box it is stretched into, also under a CSS transform (3D mode),
+      // or the hexagons come out squashed
+      const w = Math.max(1, canvas.clientWidth || Math.floor(rect.width));
+      const h = Math.max(1, canvas.clientHeight || Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
