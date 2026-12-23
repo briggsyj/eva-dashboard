@@ -7,6 +7,7 @@ import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMoti
 import type { Surface } from "./surfaces";
 import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 import { hexField } from "./hexfield";
+import { responseChart, uptimeBars, type Panel } from "./panels";
 
 interface Item {
   it: Surface;
@@ -172,8 +173,8 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   }
 
   // ---- one face per group ----
-  const cols = isPhone ? 2 : 3;
-  const tpx = isPhone ? 230 : 300;
+  const cols = isPhone ? 2 : 4; // four across leaves room for the panels under them
+  const tpx = isPhone ? 230 : 280;
   const pw = isPhone ? FW * 0.8 : FW * 0.5;
   const ph = (pw * 92) / 560;
   first.groups.forEach((g, gi) => {
@@ -205,6 +206,21 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       t.el.addEventListener("pointerenter", () => (el.hover = 1), { signal });
       t.el.addEventListener("pointerleave", () => (el.hover = 0), { signal });
     });
+    // desktops: what these services have been doing, in the space under their tiles
+    const xs = first.services.filter((x) => x.group === g);
+    if (isPhone || !xs.some((x) => monitored(x.s))) return;
+    const yTop = plItem.y - ph / 2 - 0.08 - Math.ceil(xs.length / cols) * (th + gap) - 0.02;
+    const h = Math.min(0.62, yTop - (-FH / 2 + 0.1));
+    if (h < 0.3) return;
+    const add = (make: (g: string, w: number, h: number) => Panel, w: number, x: number) => {
+      const pxW = Math.round(w * 560);
+      const p = live(make(g, pxW, Math.round((pxW * h) / w)));
+      signal.addEventListener("abort", () => p.dispose());
+      place(f, p.el, w, x + w / 2, yTop - h / 2, 0.08);
+    };
+    const W = FW * 0.96, lw = (W - gap) * 0.62;
+    add(responseChart, lw, -W / 2);
+    add(uptimeBars, W - gap - lw, -W / 2 + lw + gap);
   });
 
   // ---- SYSTEM ----

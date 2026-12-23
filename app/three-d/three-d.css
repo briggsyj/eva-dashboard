@@ -120,3 +120,5 @@
 .hchip-r .hc-g b{display:inline;font-size:27px;line-height:1.05}
 .hchip-r .hc-n{margin-top:10px;justify-content:space-between;gap:8px;white-space:nowrap}
 .hchip-r .hc-g{max-width:250px}
+.rp{display:flex;overflow:hidden}.rp>*{flex:1;min-width:0;box-sizing:border-box;margin:0}
+.rp .eu-mtr-lb{display:flex;flex-direction:column}.rp .eu-mtr-lb-plot{flex:1;height:auto;min-height:0}
