@@ -7,7 +7,7 @@ import { dust, ease, slug, frame, hexFloor, lerp, MINT, ORANGE, RED, reducedMoti
 import type { Surface } from "./surfaces";
 import { box, hostChip, link, monitored, overview, put, stat, tile, plate, type Piece } from "./ui";
 import { hexField } from "./hexfield";
-import { responseChart, uptimeBars, type Panel } from "./panels";
+import { MIXES, type Panel } from "./panels";
 
 interface Item {
   it: Surface;
@@ -177,6 +177,7 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const tpx = isPhone ? 230 : 280;
   const pw = isPhone ? FW * 0.8 : FW * 0.5;
   const ph = (pw * 92) / 560;
+  let mixes = 0; // pages with panels so far
   first.groups.forEach((g, gi) => {
     const f = newFace(g.toUpperCase(), "group", g);
     backdrop(f, g.toUpperCase(), 1100, wmH);
@@ -219,8 +220,9 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
       place(f, p.el, w, x + w / 2, yTop - h / 2, 0.08);
     };
     const W = FW * 0.96, lw = (W - gap) * 0.62;
-    add(responseChart, lw, -W / 2);
-    add(uptimeBars, W - gap - lw, -W / 2 + lw + gap);
+    const [wide, narrow] = MIXES[mixes++ % MIXES.length];
+    add(wide, lw, -W / 2);
+    add(narrow, W - gap - lw, -W / 2 + lw + gap);
   });
 
   // ---- SYSTEM ----
