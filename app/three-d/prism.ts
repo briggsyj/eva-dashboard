@@ -51,9 +51,16 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   const chipH = () => (first.hosts.some((h) => h.glances) ? 184 : 104);
   // phones: never squatter than the STATUS face needs (summary, hex field at full shape, system panel);
   // a short screen sees the whole prism from a little further back
-  const hostRows = Math.ceil(first.hosts.length / 2), hw0 = FW * 0.96;
+  const hw0 = FW * 0.96;
+  const phoneW = (hw0 - 0.04) / 2, unit = (phoneW * 88) / 300;
+  const columns = [0, 0]; // height used
+  const slots = [...first.hosts].sort((a, b) => Number(b.glances) - Number(a.glances)).map((h) => {
+    const c = columns[1] < columns[0] ? 1 : 0, y = columns[c], th = h.glances ? unit * 2 + 0.04 : unit;
+    columns[c] += th + 0.04;
+    return { h, c, y, th };
+  });
   const system = first.hosts.length || first.internet
-    ? (hw0 * 34) / 360 + 0.1 + hostRows * ((((hw0 - 0.04) / 2) * chipH()) / 300 + 0.04) + (first.internet ? (FW * 0.3 * 118) / 300 + 0.05 : 0)
+    ? (hw0 * 34) / 360 + 0.1 + Math.max(...columns) + (first.internet ? (FW * 0.3 * 118) / 300 + 0.05 : 0)
     : 0;
   const FH = isPhone ? Math.max(natH, 0.02 + (hw0 * 240) / 640 + 0.05 + (hw0 * 300) / 640 + system + 0.06) : natH;
   const squeeze = FH / natH;
@@ -133,9 +140,11 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
   let linksTop: number;
   let systemTop: number | null = null;
   if (isPhone) {
-    const hw = FW * 0.96, hh = (hw * 300) / 640;
+    const hw = FW * 0.96;
+    // the hex field takes whatever height the system panel below does not need
+    const hh = Math.max((hw * 300) / 640, FH - (0.02 + ovH + 0.05 + system + 0.06));
     const hy0 = ovItem.y - ovH / 2 - 0.05;
-    const hx = live(hexField(520, 244));
+    const hx = live(hexField(520, Math.round((520 * hh) / hw)));
     signal.addEventListener("abort", () => hx.dispose());
     const hy = hy0 - hh / 2;
     place(status, hx.el, hw, 0, hy, 0.1, { interactive: false });
@@ -234,26 +243,28 @@ export function start(opts: SceneOptions, first: SceneModel): SceneHandle<SceneM
     const lw = FW * (isPhone ? 0.3 : 0.16);
     const lh = (lw * 118) / 300;
     const by = -FH / 2 + 0.06;
-    // equal tiles that fill the width, so the grid's edges line up with the panels above
-    const floor = first.internet ? by + lh + 0.05 : -FH / 2 + 0.06;
-    const cols = isPhone ? 2 : Math.max(2, Math.min(4, n)), rows = Math.ceil(n / cols), gap = 0.04;
-    let tw = (FW * 0.96 - gap * (cols - 1)) / cols;
-    const fit = (yTop - floor - gap * (rows - 1)) / rows;
-    let pxH = chipH(), pxW = 300, th = (tw * pxH) / pxW;
     if (isPhone) {
-      if (th > fit) { tw *= fit / th; th = fit; }
+      // phones: two columns, half the width each, filled without holes: a machine without gauges is half as tall
+      const floor = first.internet ? by + lh + 0.05 : -FH / 2 + 0.06;
+      const k = Math.min(1, (yTop - floor) / Math.max(...columns));
+      for (const { h, c, y, th } of slots) {
+        const tw = phoneW * k;
+        place(f, live(hostChip(h, 300, Math.round((300 * th) / phoneW), true)).el, tw, (c ? 1 : -1) * (0.02 + tw / 2), yTop - (y + th / 2) * k, 0.06);
+      }
     } else {
-      // desktops have width to spare: the tile takes the height there is and is laid out as wide as its slot
-      th = Math.min(fit, 0.5);
-      // never narrower than the phone tile, so a long machine name stays whole
-      pxW = Math.max(320, Math.round((pxH * tw) / th));
-      pxH = Math.round((pxW * th) / tw);
+      // desktops: equal tiles filling the width, so the grid's edges line up with the panels above
+      const floor = first.internet ? by + lh + 0.05 : -FH / 2 + 0.06;
+      const cols = Math.max(2, Math.min(4, n)), rows = Math.ceil(n / cols), gap = 0.04;
+      const tw = (FW * 0.96 - gap * (cols - 1)) / cols;
+      // the tile takes the height there is and is laid out as wide as its slot, never narrower than on a phone
+      const th = Math.min((yTop - floor - gap * (rows - 1)) / rows, 0.5);
+      const pxW = Math.max(320, Math.round((chipH() * tw) / th)), pxH = Math.round((pxW * th) / tw);
+      const gw = cols * tw + (cols - 1) * gap;
+      first.hosts.forEach((h, i) => {
+        const r = Math.floor(i / cols), c = i % cols;
+        place(f, live(hostChip(h, pxW, pxH, true)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
+      });
     }
-    const gw = cols * tw + (cols - 1) * gap;
-    first.hosts.forEach((h, i) => {
-      const r = Math.floor(i / cols), c = i % cols;
-      place(f, live(hostChip(h, pxW, pxH, true)).el, tw, -gw / 2 + tw / 2 + c * (tw + gap), yTop - th / 2 - r * (th + gap), 0.06);
-    });
     if (first.internet) {
       // internet latency as a row of bars
       const group = new THREE.Group();

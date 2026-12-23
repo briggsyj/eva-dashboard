@@ -124,3 +124,5 @@
 .rp .eu-mtr-lb{display:flex;flex-direction:column}.rp .eu-mtr-lb-plot{flex:1;height:auto;min-height:0}
 .rp-stats{display:flex;flex-direction:column;gap:8px}.rp-stats>*{flex:1;min-height:0}
 .rp .eu-cb-wrap{overflow:hidden;display:flex;align-items:center;border:1px solid rgba(240,135,36,.4)}.rp .eu-cb-track{--cb-min:0px;width:100%}
+/* a machine without gauges gets a short tile on phones */
+.hchip:not(.hchip-r){overflow:hidden}
